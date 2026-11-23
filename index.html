@@ -203,7 +203,13 @@ button{font:inherit;color:inherit}
 .gscore b{font:800 20px var(--f-display);color:var(--fg)}
 .gscore .hot{color:var(--accent);font-weight:700}
 .target{color:var(--accent)}
-.gmsg{margin:6px 0 0;font:700 14px/1.3 var(--f-body);min-height:1.3em}
+.gmsg{margin:6px 0 0;font:700 14px/1.3 var(--f-body);min-height:2.6em}
+/* Speed Name pad: bigger, spaced-out keys so fast taps don't land on a neighbor */
+.pad.gpad{grid-template-columns:repeat(12,1fr);gap:12px}
+.pad.gpad .key{grid-column:span 3;min-height:68px;font-size:26px}
+.pad.gpad.nat .key:nth-child(n+5){grid-column:span 4}
+.pad.gpad.all .key{font-size:21px;min-height:62px}
+.pad.gpad.locked{pointer-events:none}
 .gmsg.ok{color:var(--good)} .gmsg.bad{color:var(--bad)}
 .back{border:0;background:transparent;color:var(--accent);font:700 14px var(--f-mono);padding:0 0 8px;cursor:pointer}
 .chips{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:12px}
@@ -760,7 +766,8 @@ function speedAns(p){
   const {s,f}=G.q,a=pc(s,f);pluck(OPEN[s]+f);
   if(p===a){hit();G.msg={ok:true,text:`${nm(a)}. ${mult()>1?mult()+'× combo':'Nice'}.`};}
   else{miss();G.misses.push({s,f,label:SH[a],kind:'bad',why:`You said ${SH[p]}`});G.msg={ok:false,text:`That was ${nm(a)} (${SNAME[s]}, ${fretTxt(f)}). −3 seconds.`};}
-  G.prev={s,f,ok:p===a,label:SH[a]};newDot();render();
+  G.prev={s,f,ok:p===a,label:SH[a]};newDot();G.lockUntil=Date.now()+250;render();
+  setTimeout(()=>{const pd=document.querySelector('.pad.gpad');if(pd)pd.classList.remove('locked');},260);
 }
 function tick(){
   if(view!=='game'||!G){clearInterval(timerId);return;}
@@ -857,7 +864,7 @@ function gameView(){
   const acc=S.arcAcc&&!G.daily,order=acc?[0,1,2,3,4,5,6,7,8,9,10,11]:[0,2,4,5,7,9,11];
   return top+`<p class="eyebrow">${G.daily?`${DNAME.speed} #${dayNo()}${G.official?'':' · practice'}`:'Speed Name'} · ${G.correct} correct</p><h1 class="prompt">Name it</h1><p class="sub">${cap(SNAME[G.q.s])} string, ${fretTxt(G.q.f)}</p>${msg}
     <div class="neckwrap">${neckH({show})}</div>
-    <div class="pad ${acc?'all':'nat'}">${order.map(p=>`<button class="key" data-act="gans" data-v="${p}">${SH[p]}${acc&&!isNat(p)?`<small>${FL[p]}</small>`:''}</button>`).join('')}</div>`;
+    <div class="pad gpad ${acc?'all':'nat'}${Date.now()<G.lockUntil?' locked':''}">${order.map(p=>`<button class="key" data-act="gans" data-v="${p}">${SH[p]}${acc&&!isNat(p)?`<small>${FL[p]}</small>`:''}</button>`).join('')}</div>`;
 }
 function missReview(){
   if(!G.misses.length)return `<div class="misses"><h2 class="section" style="margin:0">What you missed</h2><p class="xempty">Nothing. Clean round.</p></div>`;
@@ -1145,7 +1152,7 @@ function act(a,d){
     case 'game-speed':startGame('speed');break;
     case 'explore':EX.from=view;if(d.v)EX.view=d.v;EX.sel=null;view='explore';render(true);break;
     case 'gtap':if(G&&view==='game')huntTap(+d.s,+d.f);break;
-    case 'gans':if(G&&view==='game')speedAns(+d.v);break;
+    case 'gans':if(G&&view==='game'&&!(Date.now()<G.lockUntil))speedAns(+d.v);break;
     case 'quit':quitGame();break;
     case 'flip':S.lowTop=d.v==='1';save();render();break;
     case 'arcacc':S.arcAcc=d.v==='1';save();render();break;
