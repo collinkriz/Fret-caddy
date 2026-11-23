@@ -355,6 +355,8 @@ const SLAB=['E','A','D','G','B','e'];
 const SH=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const FL=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
 const NAT=[0,2,4,5,7,9,11];
+// answer buttons run in musical-alphabet order, starting from A
+const ANS_NAT=[9,11,0,2,4,5,7], ANS_ALL=[9,10,11,0,1,2,3,4,5,6,7,8];
 const pc=(s,f)=>(OPEN[s]+f)%12;
 const isNat=p=>NAT.includes(p);
 const nm=p=>isNat(p)?SH[p]:SH[p]+' / '+FL[p];
@@ -861,7 +863,7 @@ function gameView(){
   }
   const show=[{...G.q,label:'?'}];
   if(G.prev)show.unshift({s:G.prev.s,f:G.prev.f,label:G.prev.label,cls:G.prev.ok?'ghost':'bad'});
-  const acc=S.arcAcc&&!G.daily,order=acc?[0,1,2,3,4,5,6,7,8,9,10,11]:[0,2,4,5,7,9,11];
+  const acc=S.arcAcc&&!G.daily,order=acc?ANS_ALL:ANS_NAT;
   return top+`<p class="eyebrow">${G.daily?`${DNAME.speed} #${dayNo()}${G.official?'':' · practice'}`:'Speed Name'} · ${G.correct} correct</p><h1 class="prompt">Name it</h1><p class="sub">${cap(SNAME[G.q.s])} string, ${fretTxt(G.q.f)}</p>${msg}
     <div class="neckwrap">${neckH({show})}</div>
     <div class="pad gpad ${acc?'all':'nat'}${Date.now()<G.lockUntil?' locked':''}">${order.map(p=>`<button class="key" data-act="gans" data-v="${p}">${SH[p]}${acc&&!isNat(p)?`<small>${FL[p]}</small>`:''}</button>`).join('')}</div>`;
@@ -967,7 +969,7 @@ function lessonView(){
   let pad='';
   const cls=(ok,picked)=>!fb?'':ok?'good':picked?'bad':'fade';
   if(q.type==='name'){
-    const order=q.grid==='nat'?[0,2,4,5,7,9,11]:[0,1,2,3,4,5,6,7,8,9,10,11];
+    const order=q.grid==='nat'?ANS_NAT:ANS_ALL;
     pad=`<div class="pad ${q.grid}">${order.map(p=>`<button class="key ${cls(p===q.ans,fb&&last.v===p)}" data-act="ans" data-v="${p}" ${fb?'disabled':''}>${SH[p]}${q.grid==='all'&&!isNat(p)?`<small>${FL[p]}</small>`:''}</button>`).join('')}</div>`;
   } else if(q.type==='choice'){
     pad=`<div class="pad choice">${q.choices.map((c,i)=>`<button class="key ${cls(c===q.ans,fb&&last.v===i)}" data-act="ans" data-v="${i}" ${fb?'disabled':''}>${c}</button>`).join('')}</div>`;
