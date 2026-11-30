@@ -207,6 +207,7 @@ button{font:inherit;color:inherit}
 .target{color:var(--accent)}
 .gmsg{margin:6px 0 0;font:700 14px/1.3 var(--f-body);min-height:2.6em}
 .pad.gpad.locked{pointer-events:none}
+.btn.gostart{width:100%;min-height:68px;font-size:20px;margin-top:6px}
 .gmsg.ok{color:var(--good)} .gmsg.bad{color:var(--bad)}
 .back{border:0;background:transparent;color:var(--accent);font:700 14px var(--f-mono);padding:0 0 8px;cursor:pointer}
 .chips{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:12px}
@@ -308,7 +309,7 @@ button{font:inherit;color:inherit}
 
 /* Phone on its side: everything on one screen. Neck on the left, prompt + answer buttons on the right */
 @media (orientation:landscape) and (max-height:540px){
-  .app.lesson-mode{max-width:960px;padding-block:max(6px,env(safe-area-inset-top)) 8px;padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+  .app.play-mode{max-width:960px;padding-block:max(6px,env(safe-area-inset-top)) 8px;padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
   .app.play-mode .stamp{display:none}
   .app.play-mode.has-sheet{padding-block-end:8px}
   .play-mode .lhead{padding-block:0 8px}
@@ -764,9 +765,14 @@ function startDaily(k){
   render(true);
 }
 function startGame(kind){
-  G={kind,end:Date.now()+60000,score:0,combo:0,maxCombo:0,cleared:0,correct:0,wrong:null,msg:null,prev:null,misses:[]};
+  G={kind,ready:true,end:0,score:0,combo:0,maxCombo:0,cleared:0,correct:0,wrong:null,msg:null,prev:null,misses:[]};
   kind==='hunt'?newTarget():newDot();
   view='game';render(true);
+  clearInterval(timerId); // clock waits for the Start button so you can rotate / flip the board first
+}
+function beginGame(){
+  if(!G||!G.ready)return;
+  G.ready=false;G.end=Date.now()+60000;render(true);
   clearInterval(timerId);timerId=setInterval(tick,100);
 }
 function newTarget(){
@@ -877,11 +883,18 @@ function arcadeView(){
 /* play screens: info + fretboard + answers. Portrait stacks them; a phone on its side puts the neck left, info + buttons right */
 const stage=(head,info,nk,pad)=>`${head}<div class="stage${nk?'':' no-neck'}"><div class="sinfo">${info}</div>${nk}${pad?`<div class="spad">${pad}</div>`:''}</div>`;
 function gameView(){
-  const left=Math.max(0,G.end-Date.now());
+  const left=G.ready?60000:Math.max(0,G.end-Date.now());
   const top=`<div class="lhead"><button class="iconbtn" data-act="quit" aria-label="Quit game">${I.x}</button>
     <div class="bar timer"><i id="tbar" class="${left<10000?'low':''}" style="width:${Math.min(100,left/600)}%"></i></div>
     <span class="stat" id="tsec">${Math.ceil(left/1000)}s</span>${orientBtn()}${soundBtn()}</div>`;
   const score=`<div class="gscore"><span>Score <b>${G.score}</b></span><span class="${mult()>1?'hot':''}">${mult()}× combo · ${G.combo} streak</span></div>`;
+  if(G.ready){
+    const hunt=G.kind==='hunt',nmK=hunt?(G.daily?DNAME.hunt+' #'+dayNo():'Note Hunt'):(G.daily?DNAME.speed+' #'+dayNo():'Speed Name');
+    return stage(top.replace('<div class="gscore">','<div class="gscore" hidden>'),`<p class="eyebrow">${nmK}${G.daily&&!G.official?' · practice':''}</p>
+      <h1 class="prompt">Ready?</h1><p class="sub">${hunt?'Tap every spot the note lives. Clear the board for +5 seconds.':'Name each note as fast as you can.'} Wrong answers cost 3 seconds. Set the board how you like it, then start the clock.</p>`,
+      `<div class="neckwrap">${neck({})}</div>`,
+      `<button class="btn primary gostart" data-act="gbegin">Start · 60 seconds</button>`);
+  }
   const msg=G.msg?`<p class="gmsg ${G.msg.ok?'ok':'bad'}" aria-live="polite">${G.msg.text}</p>`:`<p class="gmsg" aria-live="polite">&nbsp;</p>`;
   if(G.kind==='hunt'){
     const show=[...G.found].map(k=>{const[s,f]=k.split('.').map(Number);return{s,f,label:SH[G.target],cls:'good'};});
@@ -1153,7 +1166,7 @@ function tipsView(){
 /* ---------- render + events ---------- */
 const app=document.getElementById('app'),nav=document.getElementById('nav');
 /* Last-updated stamp: bump UPDATED on every push */
-const UPDATED='2026-11-29T23:25:00-05:00';
+const UPDATED='2026-11-29T23:30:00-05:00';
 const stampHTML=()=>`<div class="stamp">Last updated ${new Date(UPDATED).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Detroit',timeZoneName:'short'})}</div>`;
 function render(toTop){
   const full=['lesson','result','game','gameover'].includes(view);
@@ -1182,8 +1195,9 @@ function act(a,d){
     case 'game-hunt':startGame('hunt');break;
     case 'game-speed':startGame('speed');break;
     case 'explore':EX.from=view;if(d.v)EX.view=d.v;EX.sel=null;view='explore';render(true);break;
-    case 'gtap':if(G&&view==='game')huntTap(+d.s,+d.f);break;
-    case 'gans':if(G&&view==='game'&&!(Date.now()<G.lockUntil))speedAns(+d.v);break;
+    case 'gbegin':beginGame();break;
+    case 'gtap':if(G&&view==='game'&&!G.ready)huntTap(+d.s,+d.f);break;
+    case 'gans':if(G&&view==='game'&&!G.ready&&!(Date.now()<G.lockUntil))speedAns(+d.v);break;
     case 'quit':quitGame();break;
     case 'orient':S.vert=!(S.vert===true);save();render();break;
     case 'flip':S.lowTop=d.v==='1';save();render();break;
