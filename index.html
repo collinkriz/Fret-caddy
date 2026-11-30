@@ -305,6 +305,35 @@ button{font:inherit;color:inherit}
 .fmts .chips{margin-top:6px;display:flex;flex-wrap:wrap}
 .fmts .chip{padding:9px 12px;font-size:16px;white-space:nowrap}
 .focus{margin:0;font:500 13px var(--f-mono);color:var(--muted)}
+
+/* Phone on its side: everything on one screen. Neck on the left, prompt + answer buttons on the right */
+@media (orientation:landscape) and (max-height:540px){
+  .app.lesson-mode{max-width:960px;padding-block:max(6px,env(safe-area-inset-top)) 8px;padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+  .app.play-mode .stamp{display:none}
+  .app.play-mode.has-sheet{padding-block-end:8px}
+  .play-mode .lhead{padding-block:0 8px}
+  .play-mode .iconbtn{width:34px;height:34px}
+  .stage{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:18px;align-items:start}
+  .stage.no-neck{grid-template-columns:1fr;max-width:520px;margin-inline:auto}
+  .stage .neckwrap{grid-column:1;grid-row:1 / 3;margin:0;align-self:center}
+  .stage .sinfo,.stage .spad{grid-column:2}
+  .stage.no-neck .sinfo,.stage.no-neck .spad{grid-column:1}
+  .stage .neck{max-height:calc(100dvh - 64px);width:auto;max-width:100%}
+  .stage .neck.h{width:100%}
+  .play-mode .gscore{margin-bottom:4px}
+  .play-mode .prompt{font-size:23px;margin-top:2px}
+  .play-mode .sub{margin-top:0;font-size:14px}
+  .play-mode .eyebrow{font-size:11px}
+  .play-mode .gmsg{min-height:1.3em;margin-top:2px;font-size:13px}
+  .play-mode .tipbox{padding:8px 10px;font-size:14px;margin-block:6px 2px}
+  .play-mode .spad{margin-top:8px}
+  .play-mode .pad{gap:8px}
+  .play-mode .key,.play-mode .pad.all .key,.play-mode .pad.choice .key{min-height:48px}
+  .play-mode .pad.choice .key{padding:8px;font-size:16px}
+  .play-mode .prompt.below{margin-top:6px}
+  .sheet{left:auto;right:max(10px,env(safe-area-inset-right));bottom:8px;width:min(400px,40vw);border:2px solid var(--good);border-radius:14px;padding:12px}
+  .sheet.bad{border-color:var(--bad)}
+}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 /* daily challenge done state + celebration */
 .dhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:28px 0 0}
@@ -845,27 +874,29 @@ function arcadeView(){
     </div>
     <p class="note" style="color:var(--muted);margin-top:14px">Combos: every 5 in a row bumps your multiplier, up to 4×. Wrong taps cost 3 seconds.</p>`;
 }
+/* play screens: info + fretboard + answers. Portrait stacks them; a phone on its side puts the neck left, info + buttons right */
+const stage=(head,info,nk,pad)=>`${head}<div class="stage${nk?'':' no-neck'}"><div class="sinfo">${info}</div>${nk}${pad?`<div class="spad">${pad}</div>`:''}</div>`;
 function gameView(){
   const left=Math.max(0,G.end-Date.now());
   const top=`<div class="lhead"><button class="iconbtn" data-act="quit" aria-label="Quit game">${I.x}</button>
     <div class="bar timer"><i id="tbar" class="${left<10000?'low':''}" style="width:${Math.min(100,left/600)}%"></i></div>
-    <span class="stat" id="tsec">${Math.ceil(left/1000)}s</span>${orientBtn()}${soundBtn()}</div>
-    <div class="gscore"><span>Score <b>${G.score}</b></span><span class="${mult()>1?'hot':''}">${mult()}× combo · ${G.combo} streak</span></div>`;
+    <span class="stat" id="tsec">${Math.ceil(left/1000)}s</span>${orientBtn()}${soundBtn()}</div>`;
+  const score=`<div class="gscore"><span>Score <b>${G.score}</b></span><span class="${mult()>1?'hot':''}">${mult()}× combo · ${G.combo} streak</span></div>`;
   const msg=G.msg?`<p class="gmsg ${G.msg.ok?'ok':'bad'}" aria-live="polite">${G.msg.text}</p>`:`<p class="gmsg" aria-live="polite">&nbsp;</p>`;
   if(G.kind==='hunt'){
     const show=[...G.found].map(k=>{const[s,f]=k.split('.').map(Number);return{s,f,label:SH[G.target],cls:'good'};});
     if(G.wrong)show.push({...G.wrong,label:SH[pc(G.wrong.s,G.wrong.f)],cls:'bad'});
-    return top+`<p class="eyebrow">${G.daily?`${DNAME.hunt} #${dayNo()}${G.official?'':' · practice'}`:'Note Hunt'} · board ${G.cleared+1}</p>
+    return stage(top,score+`<p class="eyebrow">${G.daily?`${DNAME.hunt} #${dayNo()}${G.official?'':' · practice'}`:'Note Hunt'} · board ${G.cleared+1}</p>
       <h1 class="prompt">Find every <span class="target">${SH[G.target]}${isNat(G.target)?'':' / '+FL[G.target]}</span></h1>
-      <p class="sub">${G.found.size} of ${G.total} found</p>${msg}
-      <div class="neckwrap">${neck({show,tapAll:true,act:'gtap'})}</div>`;
+      <p class="sub">${G.found.size} of ${G.total} found</p>${msg}`,
+      `<div class="neckwrap">${neck({show,tapAll:true,act:'gtap'})}</div>`,'');
   }
   const show=[{...G.q,label:'?'}];
   if(G.prev)show.unshift({s:G.prev.s,f:G.prev.f,label:G.prev.label,cls:G.prev.ok?'ghost':'bad'});
   const acc=S.arcAcc&&!G.daily,order=acc?ANS_ALL:ANS_NAT;
-  return top+`<p class="eyebrow">${G.daily?`${DNAME.speed} #${dayNo()}${G.official?'':' · practice'}`:'Speed Name'} · ${G.correct} correct</p><h1 class="prompt">Name it</h1><p class="sub">${cap(SNAME[G.q.s])} string, ${fretTxt(G.q.f)}</p>${msg}
-    <div class="neckwrap">${neck({show})}</div>
-    <div class="pad gpad ${acc?'all':'nat'}${Date.now()<G.lockUntil?' locked':''}">${order.map(p=>`<button class="key" data-act="gans" data-v="${p}">${SH[p]}${acc&&!isNat(p)?`<small>${FL[p]}</small>`:''}</button>`).join('')}</div>`;
+  return stage(top,score+`<p class="eyebrow">${G.daily?`${DNAME.speed} #${dayNo()}${G.official?'':' · practice'}`:'Speed Name'} · ${G.correct} correct</p><h1 class="prompt">Name it</h1><p class="sub">${cap(SNAME[G.q.s])} string, ${fretTxt(G.q.f)}</p>${msg}`,
+    `<div class="neckwrap">${neck({show})}</div>`,
+    `<div class="pad gpad ${acc?'all':'nat'}${Date.now()<G.lockUntil?' locked':''}">${order.map(p=>`<button class="key" data-act="gans" data-v="${p}">${SH[p]}${acc&&!isNat(p)?`<small>${FL[p]}</small>`:''}</button>`).join('')}</div>`);
 }
 function missReview(){
   if(!G.misses.length)return `<div class="misses"><h2 class="section" style="margin:0">What you missed</h2><p class="xempty">Nothing. Clean round.</p></div>`;
@@ -986,11 +1017,10 @@ function lessonView(){
   const fname=L.mode==='review'?(q.fromMissed?'Missed before':FORMATS[L.fmt].name):'';
   return `<div class="lhead"><button class="iconbtn" data-act="close" aria-label="Close lesson">${I.x}</button>
     ${mid}
-    <button class="iconbtn" data-act="tip" aria-pressed="${tipOpen}" aria-label="Show the trick">${I.bulb}</button>${orientBtn()}${soundBtn()}</div>
+    <button class="iconbtn" data-act="tip" aria-pressed="${tipOpen}" aria-label="Show the trick">${I.bulb}</button>${orientBtn()}${soundBtn()}</div>`+stage('',`
     <p class="eyebrow">${it.retry?'Second try':L.mode==='review'?fname+(L.fmt==='clock'?` · ${L.done+1} of ${L.total}`:''):'Level '+(L.li+1)}${fname===lv.title?'':' · '+lv.title}</p>
     ${q.type==='find'?'':`<h1 class="prompt">${q.prompt}</h1>${q.sub?`<p class="sub">${q.sub}</p>`:''}`}
-    ${tipOpen?`<div class="tipbox"><strong>The trick</strong><p>${lv.tip}</p></div>`:''}
-    ${nk}${pad}${sheet}`;
+    ${tipOpen?`<div class="tipbox"><strong>The trick</strong><p>${lv.tip}</p></div>`:''}`,nk,pad)+sheet;
 }
 function resultView(){
   const r=L.result,pct=L.correct/L.total;
@@ -1123,11 +1153,11 @@ function tipsView(){
 /* ---------- render + events ---------- */
 const app=document.getElementById('app'),nav=document.getElementById('nav');
 /* Last-updated stamp: bump UPDATED on every push */
-const UPDATED='2026-11-17T19:45:00-05:00';
+const UPDATED='2026-11-29T23:25:00-05:00';
 const stampHTML=()=>`<div class="stamp">Last updated ${new Date(UPDATED).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Detroit',timeZoneName:'short'})}</div>`;
 function render(toTop){
   const full=['lesson','result','game','gameover'].includes(view);
-  app.className='app'+(full?' lesson-mode':'')+(view==='lesson'&&L&&L.state==='feedback'?' has-sheet':'');
+  app.className='app'+(full?' lesson-mode':'')+(view==='lesson'||view==='game'?' play-mode':'')+(view==='lesson'&&L&&L.state==='feedback'?' has-sheet':'');
   app.innerHTML=view==='home'?homeView():view==='tips'?tipsView():view==='explore'?exploreView():view==='arcade'?arcadeView():view==='game'?gameView():view==='gameover'?gameoverView():view==='lesson'?lessonView():resultView();
   app.insertAdjacentHTML('beforeend',stampHTML());
   nav.hidden=full;
