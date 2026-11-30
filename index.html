@@ -591,8 +591,8 @@ const orientBtn=()=>`<button class="iconbtn" data-act="orient" aria-pressed="${S
 const soundBtn=()=>`<button class="iconbtn" data-act="sound" aria-pressed="${S.sound}" aria-label="Sound ${S.sound?'on':'off'}">${S.sound?I.sound:I.mute}</button>`;
 
 /* ---------- fretboard ---------- */
-const neck=o=>S.vert===true?neckV(o):neckH(o); // horizontal by default; the rotate button in the top bar switches every fretboard to vertical
-function neckV({show=[],tap=null,hl=null,tapAll=false,act='tap'}={}){
+const neck=o=>S.vert===true?neckV(o):neckH(o); // only the two E strings are labeled (learn the rest by position), Free play shows all six; horizontal by default; the rotate button in the top bar switches every fretboard to vertical
+function neckV({show=[],tap=null,hl=null,tapAll=false,act='tap',labels='edge'}={}){
   const top=44,rh=27,W=286,H=top+12*rh+10,X=s=>58+s*38,Y=f=>f===0?29:top+(f-.5)*rh;
   let g=`<rect class="wood" x="39" y="${top-3}" width="228" height="${H-top-1}" rx="3"/>`;
   if(hl!==null) g+=`<rect class="hl" x="${X(hl)-19}" y="15" width="38" height="${H-17}" rx="6"/>`;
@@ -601,7 +601,7 @@ function neckV({show=[],tap=null,hl=null,tapAll=false,act='tap'}={}){
   g+=`<circle class="inl" cx="${(X(1)+X(2))/2}" cy="${Y(12)}" r="5"/><circle class="inl" cx="${(X(3)+X(4))/2}" cy="${Y(12)}" r="5"/>`;
   g+=`<rect class="nut" x="39" y="${top-4}" width="228" height="5"/>`;
   [2.6,2.2,1.8,1.4,1.1,.85].forEach((w,s)=>g+=`<line class="str${hl!==null&&s!==hl?' dim':''}" x1="${X(s)}" x2="${X(s)}" y1="16" y2="${H-1}" stroke-width="${w}"/>`);
-  SLAB.forEach((t,s)=>g+=`<text class="slab${s===hl?' hot':''}" x="${X(s)}" y="11">${t}</text>`);
+  SLAB.forEach((t,s)=>{if(labels==='all'||s===0||s===5)g+=`<text class="slab${s===hl?' hot':''}" x="${X(s)}" y="11">${t}</text>`;});
   for(let f=1;f<=12;f++) g+=`<text class="fnum${[3,5,7,9,12].includes(f)?' mk':''}" x="18" y="${Y(f)+4}">${f}</text>`;
   show.forEach(d=>{const sm=(d.label||'').length>1;g+=`<g class="dot ${d.cls||''}"><circle cx="${X(d.s)}" cy="${Y(d.f)}" r="11.5"/><text x="${X(d.s)}" y="${Y(d.f)+4}"${sm?' style="font-size:9.5px"':''}>${d.label||''}</text></g>`;});
   const hs=tapAll?[0,1,2,3,4,5]:tap!==null?[tap]:[];
@@ -611,7 +611,7 @@ function neckV({show=[],tap=null,hl=null,tapAll=false,act='tap'}={}){
 }
 
 /* horizontal neck, player's view: nut on the left, low E on top by default */
-function neckH({show=[],tapAll=false,act='tap',tap=null,hl=null}={}){
+function neckH({show=[],tapAll=false,act='tap',tap=null,hl=null,labels='edge'}={}){
   const lowTop=S.lowTop===true, W=384, H=222;
   const Y=s=>24+(lowTop?s:5-s)*32, X=f=>f===0?36:55+(f-.5)*27;
   let g=`<rect class="wood" x="52" y="8" width="${W-54}" height="192" rx="3"/>`;
@@ -621,7 +621,7 @@ function neckH({show=[],tapAll=false,act='tap',tap=null,hl=null}={}){
   g+=`<circle class="inl" cx="${X(12)}" cy="72" r="5"/><circle class="inl" cx="${X(12)}" cy="136" r="5"/>`;
   g+=`<rect class="nut" x="50" y="8" width="5" height="192"/>`;
   [2.6,2.2,1.8,1.4,1.1,.85].forEach((w,s)=>g+=`<line class="str${hl!==null&&s!==hl?' dim':''}" y1="${Y(s)}" y2="${Y(s)}" x1="22" x2="${W-2}" stroke-width="${w}"/>`);
-  SLAB.forEach((t,s)=>g+=`<text class="slab${s===hl?' hot':''}" x="10" y="${Y(s)+4}">${t}</text>`);
+  SLAB.forEach((t,s)=>{if(labels==='all'||s===0||s===5)g+=`<text class="slab${s===hl?' hot':''}" x="10" y="${Y(s)+4}">${t}</text>`;});
   for(let f=1;f<=12;f++) g+=`<text class="fnum${[3,5,7,9,12].includes(f)?' mk':''}" x="${X(f)}" y="216">${f}</text>`;
   g+=`<text class="fnum" x="36" y="216">0</text>`;
   show.forEach(d=>{const sm=(d.label||'').length>1;g+=`<g class="dot ${d.cls||''}"><circle cx="${X(d.f)}" cy="${Y(d.s)}" r="11.5"/><text x="${X(d.f)}" y="${Y(d.s)+4}"${sm?' style="font-size:9.5px"':''}>${d.label||''}</text></g>`;});
@@ -1112,7 +1112,7 @@ function scaleView(){
     <div class="spelled">${spelled}</div><p class="tapped" aria-live="polite">${tapped}</p></section>
     ${chordRow}
     <p class="legend" style="margin-top:12px"><span><i class="k root"></i>Root${ch?' of the chord':''}</span><span><i class="k acc2"></i>${ch?'Chord tone':'Scale tone'}</span>${ch?'<span><i class="k dimk"></i>Other scale tones</span>':''}</p>
-    <div class="neckwrap">${neck({show:[...dots.values()],tapAll:true,act:'xtap'})}</div>${S.vert===true?'':flipSeg()}`;
+    <div class="neckwrap">${neck({show:[...dots.values()],tapAll:true,act:'xtap',labels:'all'})}</div>${S.vert===true?'':flipSeg()}`;
 }
 function playScale(){
   const r=EX.root,base=45+((r-9+12)%12),sc=SCALES[EX.scale];
@@ -1152,7 +1152,7 @@ function exploreView(){
     <div class="seg" role="group" aria-label="Labels">${modes.map(([v,t])=>`<button class="${X.mode===v&&X.focus===null?'on':''}" data-act="xmode" data-v="${v}">${t}</button>`).join('')}</div>
     <div class="chips" role="group" aria-label="Show every">${chips}</div>
     <div class="xinfo" aria-live="polite">${info}</div>
-    <div class="neckwrap">${neck({show:[...dots.values()],tapAll:true,act:'xtap'})}</div>
+    <div class="neckwrap">${neck({show:[...dots.values()],tapAll:true,act:'xtap',labels:'all'})}</div>
     ${flipSeg()}
     ${X.mode==='hidden'&&X.revealed.size?`<button class="btn" style="width:100%" data-act="xreset">Hide them all again (${X.revealed.size} revealed)</button>`:''}`;
 }
@@ -1166,7 +1166,7 @@ function tipsView(){
 /* ---------- render + events ---------- */
 const app=document.getElementById('app'),nav=document.getElementById('nav');
 /* Last-updated stamp: bump UPDATED on every push */
-const UPDATED='2026-11-29T23:30:00-05:00';
+const UPDATED='2026-11-29T23:35:00-05:00';
 const stampHTML=()=>`<div class="stamp">Last updated ${new Date(UPDATED).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Detroit',timeZoneName:'short'})}</div>`;
 function render(toTop){
   const full=['lesson','result','game','gameover'].includes(view);
