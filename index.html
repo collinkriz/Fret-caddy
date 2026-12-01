@@ -829,7 +829,7 @@ function finish(){
   markDay();
   let unlockedNew=null,newBest=false;
   if(L.mode==='review'){
-    S.rev={last:today(),fmt:L.fmt};
+    if(L.chordDaily)S.chordLast=today();else S.rev={last:today(),fmt:L.fmt};
     if(L.fmt==='lives'){newBest=L.correct>(S.bestLives||0);S.bestLives=Math.max(S.bestLives||0,L.correct);}
   }
   if(L.mode==='level'&&passed){
@@ -1070,6 +1070,7 @@ function homeView(){
   const tf=todayFmt(),mc=S.missed.length;
   const tasks=[];
   if(any)tasks.push({done:S.rev&&S.rev.last===today(),act:'review',attrs:`data-f="${tf}"`,t:'Daily review',sub:FORMATS[tf].name});
+  tasks.push({done:S.chordLast===today(),act:'chordday',attrs:'',t:'Chord tricks',sub:'Name, mood, body · spelling · neck shapes'});
   tasks.push({done:S.lvlLast===today(),act:'level',attrs:`data-i="${nextI}"`,t:any?'Next lesson':'First lesson',sub:LEVELS[nextI].title});
   ['hunt','speed'].forEach(k=>{const dd=D(k),r=dd.res[today()];tasks.push({done:dd.last===today(),act:'daily',attrs:`data-k="${k}"`,t:DNAME[k],sub:r?`${starStr(starsOf(k,r))} · ${dlyStreak(k)}-day streak`:'60-second daily challenge'});});
   const nDone=tasks.filter(t=>t.done).length,firstOpen=tasks.findIndex(t=>!t.done);
@@ -1092,7 +1093,7 @@ function lessonView(){
       :L.fmt==='twins'||L.fmt==='detect'||L.fmt==='chords'?`<p class="tip" style="font-size:16px">${XT[{twins:'twin',detect:'which',chords:'tricks'}[L.fmt]].tip}</p>`:'';
     const trk=L.fmt==='chords'?'':`<p class="focus">Plus 3 chord-trick flashcards</p>`;
     return `<div class="lhead"><button class="iconbtn" data-act="close" aria-label="Close review">${I.x}</button><div class="bar"><i style="width:0"></i></div><span></span>${orientBtn()}${soundBtn()}</div>
-    <section class="intro"><p class="lvno">Daily review${L.fmt===todayFmt()?` · #${dayNo()}`:''}</p><h1>${F.name}</h1><p class="tip">${F.blurb}</p>${extra}${trk}
+    <section class="intro"><p class="lvno">${L.chordDaily?'Daily chord tricks':'Daily review'}${!L.chordDaily&&L.fmt===todayFmt()?` · #${dayNo()}`:''}</p><h1>${F.name}</h1><p class="tip">${F.blurb}</p>${extra}${trk}
     <button class="btn primary" data-act="start">${L.fmt==='lives'?'Start':L.fmt==='clock'?'Start the clock':'Start 10 questions'}</button></section>`;
   }
   if(L.state==='intro'){
@@ -1144,7 +1145,7 @@ function lessonView(){
 function resultView(){
   const r=L.result,pct=L.correct/L.total;
   const lives=L.fmt==='lives',clock=L.fmt==='clock';
-  const title=L.mode==='review'?'Daily review · '+FORMATS[L.fmt].name:LEVELS[L.li].title;
+  const title=L.chordDaily?'Daily chord tricks':L.mode==='review'?'Daily review · '+FORMATS[L.fmt].name:LEVELS[L.li].title;
   const h=lives?(r.newBest?'New best':r.passed?'Strong run':'Three strikes')
     :clock&&L.timeout?'Time’s up':pct===1?'Perfect run':r.passed?'Lesson complete':'Almost there';
   const m=L.mode==='level'?Math.min(passes(L.li),3):null;
@@ -1272,7 +1273,7 @@ function tipsView(){
 /* ---------- render + events ---------- */
 const app=document.getElementById('app'),nav=document.getElementById('nav');
 /* Last-updated stamp: bump UPDATED on every push */
-const UPDATED='2026-12-01T13:55:00-05:00';
+const UPDATED='2026-12-01T13:40:00-05:00';
 const stampHTML=()=>`<div class="stamp">Last updated ${new Date(UPDATED).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Detroit',timeZoneName:'short'})}</div>`;
 function render(toTop){
   const full=['lesson','result','game','gameover'].includes(view);
@@ -1288,12 +1289,13 @@ function act(a,d){
   switch(a){
     case 'level':startLevel(+d.i);break;
     case 'review':startReview(d.f);break;
+    case 'chordday':startReview('chords');L.chordDaily=true;render(true);break;
     case 'start':if(L.mode==='review')beginReview();else{L.state='ask';render(true);}break;
     case 'ans':answer(+d.v);break;
     case 'tap':answer({s:+d.s,f:+d.f});break;
     case 'next':next();break;
     case 'close':case 'home':clearInterval(timerId);view='home';L=null;render(true);break;
-    case 'again':L.mode==='level'?startLevel(L.li):startReview(L.fmt);break;
+    case 'again':{const cd=L.chordDaily;L.mode==='level'?startLevel(L.li):startReview(L.fmt);if(cd){L.chordDaily=true;render(true);}break;}
     case 'tip':tipOpen=!tipOpen;render();break;
     case 'sound':S.sound=!S.sound;save();render();if(S.sound)pluck(52);break;
     case 'tab':if(d.v==='explore')EX.from=null;view=d.v;render(true);break;
