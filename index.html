@@ -97,6 +97,18 @@ button{font:inherit;color:inherit}
 .tipbox{background:var(--accent-soft);border-radius:12px;padding:12px 14px;margin-block:10px 4px}
 .tipbox strong{display:block;font:700 13px var(--f-mono);text-transform:uppercase;letter-spacing:.08em;color:var(--accent);margin-bottom:4px}
 .tipbox p{margin:0}
+.tsheet{margin:12px 0 4px;display:grid;gap:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.tsheet>div{display:grid;grid-template-columns:118px 1fr;gap:10px;padding:10px 12px;border-top:1px solid var(--line);align-items:baseline}
+.tsheet>div:first-child{border-top:0}
+.tsheet dt{font:700 12px/1.25 var(--f-mono);text-transform:uppercase;letter-spacing:.06em;color:var(--accent)}
+.tsheet dd{margin:0;font:600 16px/1.35 var(--f-body)}
+.tipbox .tsheet{background:transparent;border:0;margin:4px 0 0}
+.tipbox .tsheet>div{padding:6px 0;grid-template-columns:104px 1fr}
+.tipbox .tsheet dd{font-size:14px}
+.slots{display:flex;gap:8px;margin-top:8px}
+.slots span{flex:1;text-align:center;padding:8px 4px;border-radius:12px;border:2px dashed var(--line);font:700 20px/1 var(--f-display)}
+.slots span small{display:block;font:700 10px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.slots span.on{border-style:solid;border-color:var(--good);color:var(--good)}
 
 .neckwrap{display:flex;justify-content:center;margin-block:10px 12px}
 .neck{width:100%;max-width:300px;height:auto;display:block;user-select:none;-webkit-user-select:none}
@@ -574,6 +586,18 @@ const TRICKS=[
   ['g3','Root on the G string. Where is the major 3rd on the B string?',['1 fret back','Same fret','1 fret up','2 frets up'],'Same fret','The B-string bump: one fret back becomes the same fret.'],
   ['skip','To spell a chord, which letters do you take?',['Every letter in a row','Skip a letter each time','Skip two letters each time'],'Skip a letter each time','Root, skip one, 3rd, skip one, 5th: C (D) E (F) G.'],
 ];
+const TSHEET=[
+  ['Name · mood · body','Root names it · 3rd sets the mood · 5th gives it body'],
+  ['Skip a letter','C (D) E (F) G → then fix sharps'],
+  ['4 and 7','Same string: 3rd = 4 frets up · 5th = 7 up'],
+  ['Power chord','Root + 5th'],
+  ['Triangle','Root on E, A or D → next string thinner: 2 up = 5th · 1 back = 3rd'],
+  ['B-string bump','Root on G → B string: 5th = 3 up · 3rd = same fret'],
+  ['Minor','Drop the 3rd one fret (4 → 3)'],
+  ['Open chords','Just root, 3rd, 5th repeated: G = G B D'],
+];
+const trickSheet=()=>`<dl class="tsheet">${TSHEET.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`;
+const CHORD_LV=['tricks','spell','triad'];
 const OPENCH=[['C','C – E – G'],['G','G – B – D'],['D','D – F♯ – A'],['A','A – C♯ – E'],['E','E – G♯ – B'],['Am','A – C – E'],['Em','E – G – B'],['Dm','D – F – A']];
 function genTrick(){
   const k=Math.random();
@@ -849,28 +873,29 @@ function markDay(){
 
 /* ---------- arcade games ---------- */
 let G=null, timerId=null;
-const GAMES={hunt:'Note Hunt',speed:'Speed Name'};
+const GAMES={hunt:'Note Hunt',speed:'Speed Name',chord:'Chord Builder'};
 const arcPool=()=>S.arcAcc?ALLP():NATP(0,1,2,3,4,5);
 /* daily hunt: same seeded note sequence for the whole day */
 const hashStr=t=>{let h=2166136261;for(const c of t){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;};
 const seeded=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
 const dayNo=()=>Math.round((new Date(today()+'T00:00')-new Date('2026-10-12T00:00'))/864e5)+1;
-const D=k=>k==='hunt'?S.dly:S.dlySp;
-const DNAME={hunt:'Daily Hunt',speed:'Daily Speed Name'};
+const DKEYS=['hunt','speed','chord'];
+const D=k=>k==='hunt'?S.dly:k==='speed'?S.dlySp:(S.dlyCh||(S.dlyCh={last:null,streak:0,best:0,res:{}}));
+const DNAME={hunt:'Daily Hunt',speed:'Daily Speed Name',chord:'Daily Chord Builder'};
 const dlyStreak=(k='hunt')=>(D(k).last===today()||D(k).last===yday())?D(k).streak:0;
 const stars=b=>b>=5?3:b>=3?2:b>=1?1:0;
-const starsOf=(k,r)=>k==='hunt'?stars(r.boards||0):((r.correct||0)>=30?3:(r.correct||0)>=20?2:(r.correct||0)>=10?1:0);
+const starsOf=(k,r)=>k==='chord'?((r.boards||0)>=9?3:(r.boards||0)>=6?2:(r.boards||0)>=3?1:0):k==='hunt'?stars(r.boards||0):((r.correct||0)>=30?3:(r.correct||0)>=20?2:(r.correct||0)>=10?1:0);
 const starStr=n=>'★'.repeat(n)+'☆'.repeat(3-n);
-const dailiesDone=()=>['hunt','speed'].filter(k=>D(k).last===today()).length;
+const dailiesDone=()=>DKEYS.filter(k=>D(k).last===today()).length;
 function startDaily(k){
   startGame(k);
   G.daily=true;G.official=D(k).last!==today();G.rng=G.official?seeded(hashStr('fretcaddy'+k+today())):null;
-  if(k==='hunt'){G.target=null;newTarget();}else{G.q=null;newDot();}
+  if(k==='hunt'){G.target=null;newTarget();}else if(k==='chord'){G.ch=null;newChord();}else{G.q=null;newDot();}
   render(true);
 }
 function startGame(kind){
   G={kind,ready:true,end:0,score:0,combo:0,maxCombo:0,cleared:0,correct:0,wrong:null,msg:null,prev:null,misses:[]};
-  kind==='hunt'?newTarget():newDot();
+  kind==='hunt'?newTarget():kind==='chord'?newChord():newDot();
   view='game';render(true);
   clearInterval(timerId); // clock waits for the Start button so you can rotate / flip the board first
 }
@@ -889,6 +914,33 @@ function newDot(){
   const pool=G.daily?NATP(0,1,2,3,4,5):arcPool(), r=G.rng||Math.random;
   let d;do{d=pool[Math.floor(r()*pool.length)];}while(G.q&&d.s===G.q.s&&d.f===G.q.f);
   G.q=d;
+}
+/* chord builder: tap the three notes of the chord; the triangle lights up on the neck */
+function newChord(){
+  const r=G.rng||Math.random,minor=r()<.3;
+  const pool=minor?['A','B','C','D','E','F','G']:TROOTS;
+  let root;do{root=pool[Math.floor(r()*pool.length)];}while(G.ch&&G.ch.name===root+(minor?'m':''));
+  const rp=pcOf(root);let s=0,f=0;
+  for(const ss of [0,1,2].sort(()=>r()-.5)){const g=[2,3,4,5,6,7,8,9,10].find(x=>pc(ss,x)===rp);if(g!=null){s=ss;f=g;break;}}
+  const notes=triad(root,minor);
+  G.ch={name:root+(minor?'m':''),label:root+(minor?' minor':' major'),notes,pcs:notes.map(pcOf),found:new Set(),s,f,minor};
+}
+function chordAns(p){
+  const c=G.ch,i=c.pcs.indexOf(p);
+  if(i>=0&&c.found.has(i))return;
+  pluck(48+p+(p<4?12:0));
+  if(i>=0){
+    hit();c.found.add(i);G.msg=null;
+    if(c.found.size===3){
+      G.cleared++;G.score+=25;G.end+=3000;
+      const pos=[[c.s,c.f],[c.s+1,c.f-(c.minor?2:1)],[c.s+1,c.f+2]];pos.forEach(([ss,ff],k)=>pluck(OPEN[ss]+ff,.08*k+.1));
+      G.msg={ok:true,text:`${c.label} = ${c.notes.join(' – ')}. +25 and +3 seconds.`};G.prevCh=c;newChord();
+    }
+  } else {
+    miss();G.misses.push({chord:c.label,notes:c.notes.join(' – '),label:SH[p]+(isNat(p)?'':'/'+FL[p])});
+    G.msg={ok:false,text:`${isNat(p)?SH[p]:SH[p]+'/'+FL[p]} isn't in ${c.label}. −3 seconds.`};
+  }
+  render();
 }
 const mult=()=>Math.min(4,1+Math.floor(G.combo/5));
 function hit(){G.combo++;G.maxCombo=Math.max(G.maxCombo,G.combo);G.score+=10*mult();G.correct++;}
@@ -922,7 +974,7 @@ function endGame(){
   if(G.kind==='hunt') ALLP().forEach(({s,f})=>{if(pc(s,f)===G.target&&!G.found.has(s+'.'+f))G.misses.push({s,f,label:SH[G.target],kind:'ghost',why:`Not found before time ran out`});});
   // send up to 6 missed spots to the daily review as name-the-note questions
   const seen=new Set();
-  G.misses.filter(m=>{const k=m.s+'.'+m.f;if(seen.has(k))return false;seen.add(k);return true;}).slice(0,6).forEach(({s,f})=>{
+  if(G.kind!=='chord')G.misses.filter(m=>{const k=m.s+'.'+m.f;if(seen.has(k))return false;seen.add(k);return true;}).slice(0,6).forEach(({s,f})=>{
     const p=pc(s,f),lv=!isNat(p)?'sharps':s<2?'roots':s===5?'highE':s===4?'B':'DG',key=`n${s}.${f}`;
     const q={lv,type:'name',key,prompt:'Name this note',sub:`${cap(SNAME[s])} string, ${fretTxt(f)}`,show:[{s,f,label:'?'}],pos:{s,f},
       grid:isNat(p)?'nat':'all',ans:p,midi:OPEN[s]+f,reveal:[],explain:`${cap(SNAME[s])} string, ${fretTxt(f)} = ${nm(p)}.`};
@@ -945,8 +997,8 @@ function dailyCard(k){
   const ds7=[...Array(7)].map((_,j)=>{const d=new Date();d.setDate(d.getDate()-(6-j));return d;});
   const dd=D(k),done=dd.last===today(),res=dd.res[today()]||{};
   const week=ds7.map((d,i)=>{const r=dd.res[ds(d)];return `<div class="dday${r?' on':''}${i===6?' now':''}"><span class="dstars">${r?starStr(starsOf(k,r)):'·'}</span><span>${'SMTWTFS'[d.getDay()]}</span></div>`;}).join('');
-  const doneTxt=k==='hunt'?`You scored <b>${res.score}</b> and cleared ${res.boards} ${res.boards===1?'board':'boards'}.`:`You scored <b>${res.score}</b> with ${res.correct} correct.`;
-  const rules=k==='hunt'?'Find every spot each note lives. Clear 1, 3 or 5 boards for one, two or three stars.':'Name the dots as fast as you can. Get 10, 20 or 30 right for one, two or three stars.';
+  const doneTxt=k==='chord'?`You scored <b>${res.score}</b> and built ${res.boards} ${res.boards===1?'chord':'chords'}.`:k==='hunt'?`You scored <b>${res.score}</b> and cleared ${res.boards} ${res.boards===1?'board':'boards'}.`:`You scored <b>${res.score}</b> with ${res.correct} correct.`;
+  const rules=k==='chord'?'Tap the root, 3rd and 5th of each chord. Build 3, 6 or 9 chords for one, two or three stars.':k==='hunt'?'Find every spot each note lives. Clear 1, 3 or 5 boards for one, two or three stars.':'Name the dots as fast as you can. Get 10, 20 or 30 right for one, two or three stars.';
   return `<section class="daily${done?' done':''}">
     <div class="drow"><div><p class="eyebrow" style="color:var(--accent)">${DNAME[k]} #${dayNo()}</p>
     ${done?`<div class="dbadge"><i>${I.check}</i>Done</div><div class="dstarsbig" aria-label="${starsOf(k,res)} of 3 stars">${starStr(starsOf(k,res))}</div>`:`<h2 class="dh">Ready to play</h2>`}</div>
@@ -958,7 +1010,7 @@ function dailyCard(k){
 }
 function dailiesBlock(){
   const n=dailiesDone();
-  return `<div class="dhead"><h2 class="section">Daily challenges</h2><span class="dcount${n===2?' all':''}">${n===2?'✓ Both done':`${n} of 2 done`}</span></div>${dailyCard('hunt')}${dailyCard('speed')}`;
+  return `<div class="dhead"><h2 class="section">Daily challenges</h2><span class="dcount${n===3?' all':''}">${n===3?'✓ All done':`${n} of 3 done`}</span></div>${DKEYS.map(dailyCard).join('')}`;
 }
 /* little party: confetti + a rising arpeggio */
 function celebrate(big){
@@ -980,6 +1032,7 @@ function arcadeView(){
     <div class="gcards">
       ${card('game-hunt','Note Hunt','Find every spot a note lives on the neck. Clear the board for +5 seconds.',`Best ${b.hunt||0}`)}
       ${card('game-speed','Speed Name','A dot pops up anywhere on the neck. Name it before the clock runs out.',`Best ${b.speed||0}`)}
+      ${card('game-chord','Chord Builder','A chord name pops up. Tap its root, 3rd and 5th and watch the triangle light up on the neck.',`Best ${b.chord||0}`)}
       ${card('explore','Free play','No clock. Tap around, hear notes, and light up every C on the neck.','Practice mode')}
     </div>
     <p class="note" style="color:var(--muted);margin-top:14px">Combos: every 5 in a row bumps your multiplier, up to 4×. Wrong taps cost 3 seconds.</p>`;
@@ -993,9 +1046,9 @@ function gameView(){
     <span class="stat" id="tsec">${Math.ceil(left/1000)}s</span>${orientBtn()}${soundBtn()}</div>`;
   const score=`<div class="gscore"><span>Score <b>${G.score}</b></span><span class="${mult()>1?'hot':''}">${mult()}× combo · ${G.combo} streak</span></div>`;
   if(G.ready){
-    const hunt=G.kind==='hunt',nmK=hunt?(G.daily?DNAME.hunt+' #'+dayNo():'Note Hunt'):(G.daily?DNAME.speed+' #'+dayNo():'Speed Name');
+    const hunt=G.kind==='hunt',nmK=(G.daily?DNAME[G.kind]+' #'+dayNo():GAMES[G.kind]);
     return stage(top.replace('<div class="gscore">','<div class="gscore" hidden>'),`<p class="eyebrow">${nmK}${G.daily&&!G.official?' · practice':''}</p>
-      <h1 class="prompt">Ready?</h1><p class="sub">${hunt?'Tap every spot the note lives. Clear the board for +5 seconds.':'Name each note as fast as you can.'} Wrong answers cost 3 seconds. Set the board how you like it, then start the clock.</p>`,
+      <h1 class="prompt">Ready?</h1><p class="sub">${hunt?'Tap every spot the note lives. Clear the board for +5 seconds.':G.kind==='chord'?'Tap the three notes of each chord: root, 3rd, 5th. Watch the triangle light up on the neck. Each chord built is +3 seconds.':'Name each note as fast as you can.'} Wrong answers cost 3 seconds. Set the board how you like it, then start the clock.</p>`,
       `<div class="neckwrap">${neck({})}</div>`,
       `<button class="btn primary gostart" data-act="gbegin">Start · 60 seconds</button>`);
   }
@@ -1008,6 +1061,16 @@ function gameView(){
       <p class="sub">${G.found.size} of ${G.total} found</p>${msg}`,
       `<div class="neckwrap">${neck({show,tapAll:true,act:'gtap'})}</div>`,'');
   }
+  if(G.kind==='chord'){
+    const c=G.ch,pos=[[c.s,c.f],[c.s+1,c.f-(c.minor?2:1)],[c.s+1,c.f+2]],job=['Root','3rd','5th'];
+    const show=[{s:c.s,f:c.f,label:c.found.has(0)?c.notes[0]:'R',cls:'root'}];
+    [1,2].forEach(k=>{if(c.found.has(k))show.push({s:pos[k][0],f:pos[k][1],label:c.notes[k],cls:'good'});});
+    const slots=`<div class="slots">${job.map((j,k)=>`<span class="${c.found.has(k)?'on':''}"><small>${j}</small>${c.found.has(k)?c.notes[k]:'?'}</span>`).join('')}</div>`;
+    return stage(top,score+`<p class="eyebrow">${G.daily?`${DNAME.chord} #${dayNo()}${G.official?'':' · practice'}`:'Chord Builder'} · ${G.cleared} built</p>
+      <h1 class="prompt">Build <span class="target">${c.label}</span></h1>${slots}${msg}`,
+      `<div class="neckwrap">${neck({show})}</div>`,
+      `<div class="pad gpad all">${ANS_ALL.map(p=>`<button class="key${[...c.found].some(k=>c.pcs[k]===p)?' good':''}" data-act="gchord" data-v="${p}">${SH[p]}${!isNat(p)?`<small>${FL[p]}</small>`:''}</button>`).join('')}</div>`);
+  }
   const show=[{...G.q,label:'?'}];
   if(G.prev)show.unshift({s:G.prev.s,f:G.prev.f,label:G.prev.label,cls:G.prev.ok?'ghost':'bad'});
   const acc=S.arcAcc&&!G.daily,order=acc?ANS_ALL:ANS_NAT;
@@ -1016,6 +1079,8 @@ function gameView(){
     `<div class="pad gpad ${acc?'all':'nat'}${Date.now()<G.lockUntil?' locked':''}">${order.map(p=>`<button class="key" data-act="gans" data-v="${p}">${SH[p]}${acc&&!isNat(p)?`<small>${FL[p]}</small>`:''}</button>`).join('')}</div>`);
 }
 function missReview(){
+  if(G.kind==='chord'&&G.misses.length)return `<div class="misses"><h2 class="section" style="margin:0">What you missed · ${G.misses.length}</h2>
+    <ol class="mlist">${G.misses.map(m=>`<li><b>${m.label}</b><span>Not in ${m.chord}</span><em>${m.chord} = ${m.notes}</em></li>`).join('')}</ol></div>`;
   if(!G.misses.length)return `<div class="misses"><h2 class="section" style="margin:0">What you missed</h2><p class="xempty">Nothing. Clean round.</p></div>`;
   const dots=new Map();G.misses.forEach(m=>dots.set(m.s+'.'+m.f,{s:m.s,f:m.f,label:m.label,cls:m.kind}));
   const hasGhost=G.misses.some(m=>m.kind==='ghost'),hasBad=G.misses.some(m=>m.kind==='bad');
@@ -1027,16 +1092,16 @@ function missReview(){
 }
 function gameoverView(){
   const dl=G.daily;
-  const st=dlyStreak(G.kind),other=G.kind==='hunt'?'speed':'hunt';
-  const n=dl?starsOf(G.kind,{boards:G.cleared,correct:G.correct}):0,both=dailiesDone()===2;
-  const banner=dl&&G.official?`<div class="cbanner${both?' both':''}" role="status"><span class="ccheck">${I.check}</span><div><p>${both?'2 of 2 · all done today':'Daily challenge complete'}</p><h2>${both?'Both dailies done!':`${DNAME[G.kind]} done!`}</h2></div></div>`
+  const st=dlyStreak(G.kind),other=DKEYS.find(k=>k!==G.kind&&D(k).last!==today())||(G.kind==='hunt'?'speed':'hunt');
+  const n=dl?starsOf(G.kind,{boards:G.cleared,correct:G.correct}):0,both=dailiesDone()===DKEYS.length;
+  const banner=dl&&G.official?`<div class="cbanner${both?' both':''}" role="status"><span class="ccheck">${I.check}</span><div><p>${both?'3 of 3 · all done today':'Daily challenge complete'}</p><h2>${both?'All dailies done!':`${DNAME[G.kind]} done!`}</h2></div></div>`
     :!dl?`<div class="cbanner" role="status"><span class="ccheck">${I.check}</span><div><p>${GAMES[G.kind]} · round complete</p><h2>${G.newBest?'New best score!':'Round complete!'}</h2></div></div>`:'';
   const starsRow=dl?`<div class="bigstars" aria-label="${n} of 3 stars">${[0,1,2].map(i=>`<span class="${i<n?'on':''}" style="animation-delay:${.3+i*.25}s">★</span>`).join('')}</div>`:'';
   return `<section class="result">${banner}<p class="eyebrow">${dl?`${DNAME[G.kind]} #${dayNo()}${G.official?'':' · practice'}`:GAMES[G.kind]} · time’s up</p>${dl?starsRow:`<h1>${G.newBest?'New best':'Round over'}</h1>`}${G.newBest?`<span class="newbest" style="justify-self:start">New personal best</span>`:''}
     <div class="score">${G.score}</div>
-    ${dl?`<p>${G.official?`${DNAME[G.kind]} streak: <b>${st} ${st===1?'day':'days'}</b>. ${D(other).last===today()?'Both dailies done. See you tomorrow.':`${DNAME[other]} is still waiting for you.`}`:'Practice run. Your official score for today stays as it was.'}</p>`:''}
+    ${dl?`<p>${G.official?`${DNAME[G.kind]} streak: <b>${st} ${st===1?'day':'days'}</b>. ${D(other).last===today()?'All dailies done. See you tomorrow.':`${DNAME[other]} is still waiting for you.`}`:'Practice run. Your official score for today stays as it was.'}</p>`:''}
     <div class="tiles"><div class="tile"><b>${dl?st:S.best[G.kind]}</b><span>${dl?'Daily streak':'Best'}</span></div>
-    <div class="tile"><b>${G.kind==='hunt'?G.cleared:G.correct}</b><span>${G.kind==='hunt'?'Boards cleared':'Correct'}</span></div>
+    <div class="tile"><b>${G.kind==='speed'?G.correct:G.cleared}</b><span>${G.kind==='hunt'?'Boards cleared':G.kind==='chord'?'Chords built':'Correct'}</span></div>
     <div class="tile"><b>${G.maxCombo}</b><span>Top streak</span></div></div>
     <p>+${G.xp} XP. Today’s streak is covered.</p>
     ${missReview()}
@@ -1070,9 +1135,9 @@ function homeView(){
   const tf=todayFmt(),mc=S.missed.length;
   const tasks=[];
   if(any)tasks.push({done:S.rev&&S.rev.last===today(),act:'review',attrs:`data-f="${tf}"`,t:'Daily review',sub:FORMATS[tf].name});
-  tasks.push({done:S.chordLast===today(),act:'chordday',attrs:'',t:'Chord tricks',sub:'Name, mood, body · spelling · neck shapes'});
+  tasks.push({done:S.chordLast===today(),act:'chordday',attrs:'',t:'Chord tricks review',sub:'10 questions · tricks, spelling, shapes'});
   tasks.push({done:S.lvlLast===today(),act:'level',attrs:`data-i="${nextI}"`,t:any?'Next lesson':'First lesson',sub:LEVELS[nextI].title});
-  ['hunt','speed'].forEach(k=>{const dd=D(k),r=dd.res[today()];tasks.push({done:dd.last===today(),act:'daily',attrs:`data-k="${k}"`,t:DNAME[k],sub:r?`${starStr(starsOf(k,r))} · ${dlyStreak(k)}-day streak`:'60-second daily challenge'});});
+  DKEYS.forEach(k=>{const dd=D(k),r=dd.res[today()];tasks.push({done:dd.last===today(),act:'daily',attrs:`data-k="${k}"`,t:DNAME[k],sub:r?`${starStr(starsOf(k,r))} · ${dlyStreak(k)}-day streak`:'60-second daily challenge'});});
   const nDone=tasks.filter(t=>t.done).length,firstOpen=tasks.findIndex(t=>!t.done);
   const list=tasks.map((t,i)=>`<button class="task${t.done?' done':i===firstOpen?' next':''}" data-act="${t.act}" ${t.attrs}>
       <span class="tchk">${t.done?I.check:''}</span><span class="ttxt"><b>${t.t}</b><small>${t.sub}</small></span>
@@ -1090,10 +1155,11 @@ function lessonView(){
     const F=FORMATS[L.fmt];
     const extra=L.fmt==='weak'?`<p class="focus">Focus today: ${L.focus.map(i=>LEVELS[i].title).join(' · ')}</p>`
       :L.fmt==='lives'&&S.bestLives?`<p class="focus">Your best: ${S.bestLives} correct</p>`
-      :L.fmt==='twins'||L.fmt==='detect'||L.fmt==='chords'?`<p class="tip" style="font-size:16px">${XT[{twins:'twin',detect:'which',chords:'tricks'}[L.fmt]].tip}</p>`:'';
+      :L.fmt==='chords'?trickSheet()
+      :L.fmt==='twins'||L.fmt==='detect'?`<p class="tip" style="font-size:16px">${XT[L.fmt==='twins'?'twin':'which'].tip}</p>`:'';
     const trk=L.fmt==='chords'?'':`<p class="focus">Plus 3 chord-trick flashcards</p>`;
     return `<div class="lhead"><button class="iconbtn" data-act="close" aria-label="Close review">${I.x}</button><div class="bar"><i style="width:0"></i></div><span></span>${orientBtn()}${soundBtn()}</div>
-    <section class="intro"><p class="lvno">${L.chordDaily?'Daily chord tricks':'Daily review'}${!L.chordDaily&&L.fmt===todayFmt()?` · #${dayNo()}`:''}</p><h1>${F.name}</h1><p class="tip">${F.blurb}</p>${extra}${trk}
+    <section class="intro"><p class="lvno">${L.chordDaily?'Daily chord tricks':'Daily review'}${!L.chordDaily&&L.fmt===todayFmt()?` · #${dayNo()}`:''}</p><h1>${L.chordDaily?'Chord tricks review':F.name}</h1><p class="tip">${L.chordDaily?'Ten quick questions. Scan the sheet, then go.':F.blurb}</p>${extra}${trk}
     <button class="btn primary" data-act="start">${L.fmt==='lives'?'Start':L.fmt==='clock'?'Start the clock':'Start 10 questions'}</button></section>`;
   }
   if(L.state==='intro'){
@@ -1140,7 +1206,7 @@ function lessonView(){
     <button class="iconbtn" data-act="tip" aria-pressed="${tipOpen}" aria-label="Show the trick">${I.bulb}</button>${orientBtn()}${soundBtn()}</div>`+stage('',`
     <p class="eyebrow">${it.retry?'Second try':L.mode==='review'?fname+(L.fmt==='clock'?` · ${L.done+1} of ${L.total}`:''):'Level '+(L.li+1)}${fname===lv.title?'':' · '+lv.title}</p>
     ${q.type==='find'?'':`<h1 class="prompt">${q.prompt}</h1>${q.sub?`<p class="sub">${q.sub}</p>`:''}`}
-    ${tipOpen?`<div class="tipbox"><strong>The trick</strong><p>${lv.tip}</p></div>`:''}`,nk,pad)+sheet;
+    ${tipOpen?`<div class="tipbox"><strong>The trick</strong>${CHORD_LV.includes(q.lv)?trickSheet():`<p>${lv.tip}</p>`}</div>`:''}`,nk,pad)+sheet;
 }
 function resultView(){
   const r=L.result,pct=L.correct/L.total;
@@ -1266,6 +1332,7 @@ function exploreView(){
 const acc2=p=>isNat(p)?'':`<small>${FL[p]}</small>`;
 function tipsView(){
   return header()+`<h1 class="page-h">Tricks</h1><p class="sub" style="margin:0">Every shortcut from the levels, in one place.</p>
+    <h2 class="section">Chord cheat sheet</h2>${trickSheet()}
     <h2 class="section">In level order</h2>
     <ol class="tips">${LEVELS.map((l,i)=>`<li><span class="tnum">${i+1}</span><div><h3>${l.title}</h3><p>${l.tip}</p></div></li>`).join('')}</ol>`;
 }
@@ -1273,7 +1340,7 @@ function tipsView(){
 /* ---------- render + events ---------- */
 const app=document.getElementById('app'),nav=document.getElementById('nav');
 /* Last-updated stamp: bump UPDATED on every push */
-const UPDATED='2026-12-01T13:40:00-05:00';
+const UPDATED='2026-12-01T13:55:00-05:00';
 const stampHTML=()=>`<div class="stamp">Last updated ${new Date(UPDATED).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Detroit',timeZoneName:'short'})}</div>`;
 function render(toTop){
   const full=['lesson','result','game','gameover'].includes(view);
@@ -1302,6 +1369,8 @@ function act(a,d){
     case 'daily':startDaily(d.k||'hunt');break;
     case 'game-hunt':startGame('hunt');break;
     case 'game-speed':startGame('speed');break;
+    case 'game-chord':startGame('chord');break;
+    case 'gchord':if(G&&view==='game'&&!G.ready&&G.kind==='chord')chordAns(+d.v);break;
     case 'explore':EX.from=view;if(d.v)EX.view=d.v;EX.sel=null;view='explore';render(true);break;
     case 'gbegin':beginGame();break;
     case 'gtap':if(G&&view==='game'&&!G.ready)huntTap(+d.s,+d.f);break;
