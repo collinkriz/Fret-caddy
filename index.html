@@ -492,6 +492,7 @@ function genStep(){
 const XT={
   twin:{title:'Twin notes',tip:'Every note lives in more than one place. Skip a string and use the octave shape (two up from E or A, three up from D or G). Or hop to the next thinner string: the same note sits 5 frets lower, 4 when you cross from G to B.'},
   which:{title:'Fret detective',tip:'Start from the string you know best at that fret, usually low E, then step across. Each thinner string is tuned five frets higher than the one before, except G to B, which is four. Low E and high e always match.'},
+  tricks:{title:'Chord tricks',tip:'Name, mood, body: root names it, 3rd sets the mood, 5th gives it body. Skip a letter to spell: C (D) E (F) G. On one string the 3rd is 4 frets up, the 5th is 7. Power chord = root + 5th. Triangle from the E, A or D string: next string, 2 up = 5th, 1 back = 3rd (from G to B, shift up one fret). Minor = drop the 3rd one fret.'},
   step:{title:'Walk the alphabet',tip:'From a note you know, walk the letters. Most steps are two frets. B to C and E to F are only one.'},
 };
 
@@ -556,6 +557,38 @@ function genTriadNeck(){
     explain:`${shape} The ${k==='5'?'5th':'3rd'} of ${r} is ${n}.`};
 }
 
+/* chord-trick flashcards: memorize the rules themselves (every daily review) */
+const TRICKS=[
+  ['job3','Name, mood, body. What does the 3rd do?',['Names the chord','Sets the mood','Gives it body'],'Sets the mood','The 3rd decides happy (major) or sad (minor).'],
+  ['jobR','Name, mood, body. Which chord tone names the chord?',['Root','3rd','5th'],'Root','The root names it. G major starts on G.'],
+  ['job5','Name, mood, body. Which chord tone gives it body?',['Root','3rd','5th'],'5th','The 5th gives the chord body. Drop it and the chord still has its name and mood.'],
+  ['mood','Which note decides if a chord sounds happy or sad?',['Root','3rd','5th'],'3rd','The 3rd is the mood switch. Major 3rd = happy, minor 3rd = sad.'],
+  ['f3','On one string, the major 3rd is how many frets above the root?',['2','3','4','5'],'4','4 and 7: the 3rd is 4 frets up, the 5th is 7.'],
+  ['f5','On one string, the 5th is how many frets above the root?',['5','6','7','8'],'7','4 and 7: the 3rd is 4 frets up, the 5th is 7.'],
+  ['fm3','On one string, the minor 3rd is how many frets above the root?',['2','3','4','5'],'3','Minor = the major 3rd dropped one fret: 4 becomes 3.'],
+  ['pow','A power chord is the root plus which chord tone?',['3rd','5th','Octave only'],'5th','Your power-chord finger is always on the 5th.'],
+  ['minor','Major to minor: what changes?',['Root drops a fret','3rd drops a fret','5th drops a fret','3rd goes up a fret'],'3rd drops a fret','Minor is one move: lower the 3rd one fret. Root and 5th stay put.'],
+  ['tri5','Root on the E, A or D string. Where is the 5th?',['Next string thinner, 2 frets up','Next string thinner, 1 fret back','Same string, 2 frets up','Two strings over, 2 frets up'],'Next string thinner, 2 frets up','The triangle: next string, two up is the 5th (the power-chord shape).'],
+  ['tri3','Root on the E, A or D string. Where is the major 3rd?',['Next string thinner, 1 fret back','Next string thinner, 2 frets up','Next string thinner, same fret','Same string, 1 fret back'],'Next string thinner, 1 fret back','The triangle: next string, one fret back toward the headstock is the 3rd.'],
+  ['g5','Root on the G string. Where is the 5th on the B string?',['2 frets up','3 frets up','Same fret','1 fret back'],'3 frets up','The B-string bump: everything shifts up one fret, so two up becomes three up.'],
+  ['g3','Root on the G string. Where is the major 3rd on the B string?',['1 fret back','Same fret','1 fret up','2 frets up'],'Same fret','The B-string bump: one fret back becomes the same fret.'],
+  ['skip','To spell a chord, which letters do you take?',['Every letter in a row','Skip a letter each time','Skip two letters each time'],'Skip a letter each time','Root, skip one, 3rd, skip one, 5th: C (D) E (F) G.'],
+];
+const OPENCH=[['C','C – E – G'],['G','G – B – D'],['D','D – F♯ – A'],['A','A – C♯ – E'],['E','E – G♯ – B'],['Am','A – C – E'],['Em','E – G – B'],['Dm','D – F – A']];
+function genTrick(){
+  const k=Math.random();
+  if(k<.2){const L0=rnd(LET),i=LET.indexOf(L0),l=n=>LET[(i+n)%7];
+    return {lv:'tricks',type:'choice',key:'sk'+L0,prompt:`Skip a letter from ${L0}. Which letters spell the chord?`,sub:'Letters only, fix sharps later',
+      choices:shuffle([`${L0} ${l(2)} ${l(4)}`,`${L0} ${l(1)} ${l(2)}`,`${L0} ${l(3)} ${l(4)}`,`${L0} ${l(2)} ${l(3)}`]),ans:`${L0} ${l(2)} ${l(4)}`,midi:48+LETP[i],
+      explain:`${L0} (skip ${l(1)}) ${l(2)} (skip ${l(3)}) ${l(4)}.`};}
+  if(k<.35){const [c,n]=rnd(OPENCH),others=shuffle(OPENCH.filter(x=>x[0]!==c)).slice(0,3).map(x=>x[1]);
+    const m=c.endsWith('m');
+    return {lv:'tricks',type:'choice',key:'oc'+c,prompt:`Your open ${m?c[0]+' minor':c} chord is made of which notes?`,sub:'Open chords are just root, 3rd, 5th repeated',
+      choices:shuffle([n,...others]),ans:n,midi:48+pcOf(c[0]),explain:`${m?c[0]+' minor':c+' major'} = ${n}. Every string in the shape plays one of those three.`};}
+  const [key,prompt,choices,ans,explain]=rnd(TRICKS);
+  return {lv:'tricks',type:'choice',key,prompt,choices:choices.length>3?shuffle(choices):choices,ans,midi:48,explain};
+}
+
 /* ---------- levels ---------- */
 const LEVELS=[
   {id:'lowE',title:'Low E landmarks',gen:()=>genPos('lowE',P(0,[0,3,5,7,8,10,12])),demo:()=>lab(P(0,[0,3,5,7,8,10,12])),
@@ -602,6 +635,7 @@ const FORMATS={
   weak:{name:'Weak spots',blurb:'Built from the levels you’ve been missing most lately, plus extra room for missed questions.'},
   twins:{name:'Twin notes',blurb:'A note is on the board. Find the same note on a different string. Connects the strings to each other.'},
   detect:{name:'Fret detective',blurb:'Which string has that note at fret 7? Walk from G up to B. Puzzles you solve with the rules, not memory.'},
+  chords:{name:'Chord tricks',blurb:'All chord tones: the tricks themselves, chord spelling, and root–3rd–5th shapes on the neck.'},
 };
 const FKEYS=Object.keys(FORMATS);
 const todayFmt=()=>FKEYS[((dayNo()%FKEYS.length)+FKEYS.length)%FKEYS.length];
@@ -722,9 +756,12 @@ function startReview(fmt){
   if(fmt==='weak'){focus=weakest(pool,Math.min(3,pool.length));gens=focus.map(i=>LEVELS[i].gen);seedN=6;}
   if(fmt==='twins'){gens=[genTwin,genTwin,genTwin];['octEA','octDG'].forEach(id=>{if(passes(LIDX[id])>0)gens.push(LEVELS[LIDX[id]].gen);});seedN=2;}
   if(fmt==='detect'){gens=[genWhich,genStep,genStep];seedN=2;}
+  if(fmt==='chords'){gens=[genTrick,genTrick,genTrick,genSpell,genSpell,genTriadNeck];seedN=2;}
   if(fmt==='lives'){seedN=3;n=12;}
   const seed=shuffle(S.missed).slice(0,seedN).map(q=>({...q,fromMissed:true}));
-  const qs=shuffle(makeQs(gens,n,seed));
+  // every review carries 3 chord-trick flashcards
+  const tq=fmt==='chords'?[]:makeQs([genTrick],3,seed.filter(q=>q.lv==='tricks'));
+  const qs=shuffle(makeQs(gens,n-tq.length,fmt==='chords'?seed:seed.filter(q=>q.lv!=='tricks')).concat(tq));
   L={mode:'review',fmt,gens,focus,queue:qs.map(q=>({q,retry:false})),total:fmt==='lives'?0:qs.length,done:0,correct:0,state:'intro',last:null,lives:3,clock:CLOCK_MS};
   tipOpen=false;view='lesson';render(true);
 }
@@ -1052,9 +1089,10 @@ function lessonView(){
     const F=FORMATS[L.fmt];
     const extra=L.fmt==='weak'?`<p class="focus">Focus today: ${L.focus.map(i=>LEVELS[i].title).join(' · ')}</p>`
       :L.fmt==='lives'&&S.bestLives?`<p class="focus">Your best: ${S.bestLives} correct</p>`
-      :L.fmt==='twins'||L.fmt==='detect'?`<p class="tip" style="font-size:16px">${XT[L.fmt==='twins'?'twin':'which'].tip}</p>`:'';
+      :L.fmt==='twins'||L.fmt==='detect'||L.fmt==='chords'?`<p class="tip" style="font-size:16px">${XT[{twins:'twin',detect:'which',chords:'tricks'}[L.fmt]].tip}</p>`:'';
+    const trk=L.fmt==='chords'?'':`<p class="focus">Plus 3 chord-trick flashcards</p>`;
     return `<div class="lhead"><button class="iconbtn" data-act="close" aria-label="Close review">${I.x}</button><div class="bar"><i style="width:0"></i></div><span></span>${orientBtn()}${soundBtn()}</div>
-    <section class="intro"><p class="lvno">Daily review${L.fmt===todayFmt()?` · #${dayNo()}`:''}</p><h1>${F.name}</h1><p class="tip">${F.blurb}</p>${extra}
+    <section class="intro"><p class="lvno">Daily review${L.fmt===todayFmt()?` · #${dayNo()}`:''}</p><h1>${F.name}</h1><p class="tip">${F.blurb}</p>${extra}${trk}
     <button class="btn primary" data-act="start">${L.fmt==='lives'?'Start':L.fmt==='clock'?'Start the clock':'Start 10 questions'}</button></section>`;
   }
   if(L.state==='intro'){
@@ -1234,7 +1272,7 @@ function tipsView(){
 /* ---------- render + events ---------- */
 const app=document.getElementById('app'),nav=document.getElementById('nav');
 /* Last-updated stamp: bump UPDATED on every push */
-const UPDATED='2026-12-01T13:45:00-05:00';
+const UPDATED='2026-12-01T13:55:00-05:00';
 const stampHTML=()=>`<div class="stamp">Last updated ${new Date(UPDATED).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Detroit',timeZoneName:'short'})}</div>`;
 function render(toTop){
   const full=['lesson','result','game','gameover'].includes(view);
