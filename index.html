@@ -655,7 +655,7 @@ const lvInfo=id=>LEVELS[LIDX[id]]||XT[id]||LEVELS[0];
 const FORMATS={
   mix:{name:'Classic mix',blurb:'Ten questions from every level you’ve passed, your missed ones, and a few curveballs.'},
   clock:{name:'Beat the clock',blurb:'Ten questions, 75 seconds. The clock pauses while you read feedback. Every second left over is bonus XP.'},
-  lives:{name:'Three strikes',blurb:'No set length. Keep answering until you miss three. Reach 10 to pass.'},
+  lives:{name:'Three strikes',blurb:'Up to 15 questions. Three misses ends it early. Get 10 right to pass.'},
   weak:{name:'Weak spots',blurb:'Built from the levels you’ve been missing most lately, plus extra room for missed questions.'},
   twins:{name:'Twin notes',blurb:'A note is on the board. Find the same note on a different string. Connects the strings to each other.'},
   detect:{name:'Fret detective',blurb:'Which string has that note at fret 7? Walk from G up to B. Puzzles you solve with the rules, not memory.'},
@@ -663,7 +663,7 @@ const FORMATS={
 };
 const FKEYS=Object.keys(FORMATS);
 const todayFmt=()=>FKEYS[((dayNo()%FKEYS.length)+FKEYS.length)%FKEYS.length];
-const CLOCK_MS=75000;
+const CLOCK_MS=75000, LIVES_MAX=15;
 
 /* ---------- state ---------- */
 const KEY='fretcaddy.v1';
@@ -835,7 +835,7 @@ function answer(v){
 function next(){
   L.queue.shift();
   if(L.fmt==='lives'){
-    if(L.lives<=0)return finish();
+    if(L.lives<=0||L.done>=LIVES_MAX)return finish();
     if(L.queue.length<3)makeQs(L.gens,6).forEach(q=>L.queue.push({q,retry:false}));
   }
   if(!L.queue.length)return finish();
@@ -1199,7 +1199,7 @@ function lessonView(){
   let mid=`<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${L.total}" aria-valuenow="${L.done}"><i style="width:${L.done/L.total*100}%"></i></div>`;
   if(L.fmt==='clock'){const left=clockLeft();
     mid=`<div class="clockrow"><div class="bar timer"><i id="tbar" class="${left<15000?'low':''}" style="width:${left/CLOCK_MS*100}%"></i></div><span class="stat" id="tsec">${Math.ceil(left/1000)}s</span></div>`;}
-  if(L.fmt==='lives')mid=`<div class="hearts" aria-label="${L.lives} of 3 lives left">${[0,1,2].map(k=>`<i class="${k<L.lives?'':'gone'}">♥</i>`).join('')}<span>${L.correct} correct</span></div>`;
+  if(L.fmt==='lives')mid=`<div class="hearts" aria-label="${L.lives} of 3 lives left">${[0,1,2].map(k=>`<i class="${k<L.lives?'':'gone'}">♥</i>`).join('')}<span>${L.correct} correct · ${Math.min(L.done+(L.state==='ask'?1:0),LIVES_MAX)} of ${LIVES_MAX}</span></div>`;
   const fname=L.mode==='review'?(q.fromMissed?'Missed before':FORMATS[L.fmt].name):'';
   return `<div class="lhead"><button class="iconbtn" data-act="close" aria-label="Close lesson">${I.x}</button>
     ${mid}
@@ -1216,7 +1216,7 @@ function resultView(){
     :clock&&L.timeout?'Time’s up':pct===1?'Perfect run':r.passed?'Lesson complete':'Almost there';
   const m=L.mode==='level'?Math.min(passes(L.li),3):null;
   let msg=r.passed?(r.unlockedNew?`Unlocked: <strong>${r.unlockedNew}</strong>.`:L.mode==='level'?'Pass this level three times to master it.':'Missed questions are queued for next time.')
-    :lives?'Reach 10 correct to pass. Missed questions are saved for your daily review.'
+    :lives?`Get 10 of ${LIVES_MAX} right before three misses to pass. Missed questions are saved for your daily review.`
     :clock&&L.timeout?`The clock ran out with ${L.total-L.done} left. Missed questions are saved for your daily review.`
     :'You need 7 of 10 on the first try to pass. Missed questions are saved for your daily review.';
   if(clock&&r.bonus)msg=`Finished with ${r.bonus} seconds to spare: +${r.bonus} bonus XP. `+msg;
@@ -1340,7 +1340,7 @@ function tipsView(){
 /* ---------- render + events ---------- */
 const app=document.getElementById('app'),nav=document.getElementById('nav');
 /* Last-updated stamp: bump UPDATED on every push */
-const UPDATED='2026-12-01T13:55:00-05:00';
+const UPDATED='2026-12-01T13:45:00-05:00';
 const stampHTML=()=>`<div class="stamp">Last updated ${new Date(UPDATED).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Detroit',timeZoneName:'short'})}</div>`;
 function render(toTop){
   const full=['lesson','result','game','gameover'].includes(view);
