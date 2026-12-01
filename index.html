@@ -97,14 +97,23 @@ button{font:inherit;color:inherit}
 .tipbox{background:var(--accent-soft);border-radius:12px;padding:12px 14px;margin-block:10px 4px}
 .tipbox strong{display:block;font:700 13px var(--f-mono);text-transform:uppercase;letter-spacing:.08em;color:var(--accent);margin-bottom:4px}
 .tipbox p{margin:0}
-.tsheet{margin:12px 0 4px;display:grid;gap:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.tsheet>div{display:grid;grid-template-columns:118px 1fr;gap:10px;padding:10px 12px;border-top:1px solid var(--line);align-items:baseline}
-.tsheet>div:first-child{border-top:0}
-.tsheet dt{font:700 12px/1.25 var(--f-mono);text-transform:uppercase;letter-spacing:.06em;color:var(--accent)}
-.tsheet dd{margin:0;font:600 16px/1.35 var(--f-body)}
+.tsheet{margin:12px 0 4px;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.tsheet details{border-top:1px solid var(--line)}
+.tsheet details:first-child{border-top:0}
+.tsheet summary{list-style:none;display:grid;grid-template-columns:104px 1fr 28px;gap:10px;padding:10px 12px;align-items:center;cursor:pointer}
+.tsheet summary::-webkit-details-marker{display:none}
+.tsheet .tl{font:700 12px/1.25 var(--f-mono);text-transform:uppercase;letter-spacing:.06em;color:var(--accent)}
+.tsheet .tr{font:600 16px/1.35 var(--f-body)}
+.tsheet .ti{width:26px;height:26px;border-radius:50%;border:1.5px solid var(--accent);color:var(--accent);display:grid;place-items:center;font:italic 700 14px/1 Georgia,serif}
+.tsheet details[open] .ti{background:var(--accent);color:var(--on-accent)}
+.tsheet details[open]{background:var(--accent-soft)}
+.tmore{padding:0 12px 12px}
+.tmore p{margin:0 0 8px;font-size:15px;line-height:1.45}
+.tmore .neckwrap{margin-top:6px}
 .tipbox .tsheet{background:transparent;border:0;margin:4px 0 0}
-.tipbox .tsheet>div{padding:6px 0;grid-template-columns:104px 1fr}
-.tipbox .tsheet dd{font-size:14px}
+.tipbox .tsheet summary{padding:6px 0;grid-template-columns:96px 1fr 26px}
+.tipbox .tsheet .tr{font-size:14px}
+.tipbox .tmore{padding:0 0 8px}
 .slots{display:flex;gap:8px;margin-top:8px}
 .slots span{flex:1;text-align:center;padding:8px 4px;border-radius:12px;border:2px dashed var(--line);font:700 20px/1 var(--f-display)}
 .slots span small{display:block;font:700 10px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
@@ -586,17 +595,58 @@ const TRICKS=[
   ['g3','Root on the G string. Where is the major 3rd on the B string?',['1 fret back','Same fret','1 fret up','2 frets up'],'Same fret','The B-string bump: one fret back becomes the same fret.'],
   ['skip','To spell a chord, which letters do you take?',['Every letter in a row','Skip a letter each time','Skip two letters each time'],'Skip a letter each time','Root, skip one, 3rd, skip one, 5th: C (D) E (F) G.'],
 ];
+const d_=(st,f,label,cls='map')=>({s:st,f,label,cls});
 const TSHEET=[
-  ['Name · mood · body','Root names it · 3rd sets the mood · 5th gives it body'],
-  ['Skip a letter','C (D) E (F) G → then fix sharps'],
-  ['4 and 7','Same string: 3rd = 4 frets up · 5th = 7 up'],
-  ['Power chord','Root + 5th'],
-  ['Triangle','Root on E, A or D → next string thinner: 2 up = 5th · 1 back = 3rd'],
-  ['B-string bump','Root on G → B string: 5th = 3 up · 3rd = same fret'],
-  ['Minor','Drop the 3rd one fret (4 → 3)'],
-  ['Open chords','Just root, 3rd, 5th repeated: G = G B D'],
+  ['Name · mood · body','Root names it · 3rd sets the mood · 5th gives it body',
+   ['Major and minor chords are built from three notes, and each one has a job.',
+    '<b>Root</b> is the note the chord is named after. It sounds like home.',
+    '<b>3rd</b> is the only note that changes between major and minor, so it decides happy or sad.',
+    '<b>5th</b> is neutral and strong. It fills the chord out without changing its mood.',
+    'Example: C major = C (name) · E (mood) · G (body).'],
+   ()=>[d_(1,3,'C','root'),d_(2,2,'E'),d_(3,0,'G'),d_(4,1,'C','root'),d_(5,0,'E')]],
+  ['Skip a letter','C (D) E (F) G → then fix sharps',
+   ['The musical alphabet is A B C D E F G, then it starts over.',
+    'Start on the root and take every other letter. G: G (A) B (C) D → <b>G B D</b>.',
+    'The letters are always right. Sometimes one needs a sharp or flat to sit the right distance from the root.',
+    'D (E) F (G) A gives D F A, which is D <i>minor</i>. For D major the 3rd must be 4 frets up, so F becomes <b>F♯</b>. Check with the 4-and-7 rule.']],
+  ['4 and 7','Same string: 3rd = 4 frets up · 5th = 7 up',
+   ['Count frets up one string from the root.',
+    '<b>4 frets</b> up = the major 3rd. <b>7 frets</b> up = the 5th.',
+    'Example on the A string: open A, fret 4 = C♯, fret 7 = E. So A major = A · C♯ · E.',
+    'Use this to double-check a spelling from the skip-a-letter trick.'],
+   ()=>[d_(1,0,'A','root'),d_(1,4,'C♯'),d_(1,7,'E')]],
+  ['Power chord','Root + 5th',
+   ['The two-finger shape you already play is a root plus its 5th.',
+    'There is no 3rd in it, so it is neither major nor minor. That is why it works under almost anything in rock.',
+    'Example: G5 = low E fret 3 (G) + A string fret 5 (D). Your ring finger is always on the 5th.'],
+   ()=>[d_(0,3,'G','root'),d_(1,5,'D')]],
+  ['Triangle','Root on E, A or D → next string thinner: 2 up = 5th · 1 back = 3rd',
+   ['A pocket-sized chord shape you can find anywhere.',
+    'Put the root on the E, A or D string. Look at the next thinner string:',
+    '<b>2 frets up</b> = the 5th (your power-chord finger).',
+    '<b>1 fret back</b> toward the headstock = the major 3rd.',
+    'Example: C on the A string, fret 3 → E on the D string fret 2, G on the D string fret 5.'],
+   ()=>[d_(1,3,'C','root'),d_(2,2,'E'),d_(2,5,'G')]],
+  ['B-string bump','Root on G → B string: 5th = 3 up · 3rd = same fret',
+   ['Every pair of strings is 5 frets apart, except G to B, which is 4.',
+    'So any shape that crosses from G to B shifts up one fret.',
+    'Triangle from the G string: the 5th is <b>3 frets up</b> and the 3rd is at the <b>same fret</b>.',
+    'Example: A on the G string, fret 2 → C♯ on the B string fret 2, E on the B string fret 5.'],
+   ()=>[d_(3,2,'A','root'),d_(4,2,'C♯'),d_(4,5,'E')]],
+  ['Minor','Drop the 3rd one fret (4 → 3)',
+   ['Major and minor differ by one note: the 3rd.',
+    'Lower it one fret. The 3rd moves from 4 frets above the root to 3. Root and 5th never move.',
+    'C major (C E G) → C minor (C E♭ G).',
+    'In the triangle, the 3rd goes from 1 fret back to <b>2 frets back</b>.'],
+   ()=>[d_(1,3,'C','root'),d_(2,1,'E♭'),d_(2,5,'G')]],
+  ['Open chords','Just root, 3rd, 5th repeated: G = G B D',
+   ['Every open chord shape is the same three notes spread over six strings, with some doubled.',
+    'Open G, low to high: G · B · D · G · B · G.',
+    'Name the notes in shapes you already play. It is the fastest way to lock this in.'],
+   ()=>[d_(0,3,'G','root'),d_(1,2,'B'),d_(2,0,'D'),d_(3,0,'G','root'),d_(4,0,'B'),d_(5,3,'G','root')]],
 ];
-const trickSheet=()=>`<dl class="tsheet">${TSHEET.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`;
+const trickSheet=()=>`<div class="tsheet">${TSHEET.map(([a,b,more,demo])=>`<details><summary><span class="tl">${a}</span><span class="tr">${b}</span><span class="ti" aria-hidden="true">i</span></summary>
+  <div class="tmore">${more.map(t=>`<p>${t}</p>`).join('')}${demo?`<div class="neckwrap">${neck({show:demo()})}</div>`:''}</div></details>`).join('')}</div>`;
 const CHORD_LV=['tricks','spell','triad'];
 const OPENCH=[['C','C – E – G'],['G','G – B – D'],['D','D – F♯ – A'],['A','A – C♯ – E'],['E','E – G♯ – B'],['Am','A – C – E'],['Em','E – G – B'],['Dm','D – F – A']];
 function genTrick(){
@@ -1340,7 +1390,7 @@ function tipsView(){
 /* ---------- render + events ---------- */
 const app=document.getElementById('app'),nav=document.getElementById('nav');
 /* Last-updated stamp: bump UPDATED on every push */
-const UPDATED='2026-12-01T13:45:00-05:00';
+const UPDATED='2026-12-01T13:55:00-05:00';
 const stampHTML=()=>`<div class="stamp">Last updated ${new Date(UPDATED).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Detroit',timeZoneName:'short'})}</div>`;
 function render(toTop){
   const full=['lesson','result','game','gameover'].includes(view);
