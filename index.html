@@ -495,6 +495,67 @@ const XT={
   step:{title:'Walk the alphabet',tip:'From a note you know, walk the letters. Most steps are two frets. B to C and E to F are only one.'},
 };
 
+/* ---------- chord tones: root, 3rd, 5th ---------- */
+const LET=['C','D','E','F','G','A','B'],LETP=[0,2,4,5,7,9,11];
+const pcOf=n=>(LETP[LET.indexOf(n[0])]+(n.includes('♯')?1:n.includes('♭')?11:0))%12;
+// spell the note `semis` above a named root, `steps` letters up (skip-a-letter spelling)
+function spellUp(root,semis,steps){
+  const li=(LET.indexOf(root[0])+steps)%7,target=(pcOf(root)+semis)%12;
+  const d=((target-LETP[li])%12+18)%12-6;
+  return LET[li]+(d>0?'♯'.repeat(d):'♭'.repeat(-d));
+}
+const triad=(r,minor)=>[r,spellUp(r,minor?3:4,2),spellUp(r,7,4)];
+const TROOTS=['C','D','E','F','G','A','B','B♭','E♭','A♭'];
+const JOB={Root:'Root names the chord',
+  '3rd':'3rd sets the mood: major (happy) or minor (sad)','5th':'5th gives the chord its body'};
+function genSpell(){
+  const k=rnd([0,0,1,1,2,3,3,4]);
+  const r=k===4?rnd(['C','D','E','F','G','A']):rnd(TROOTS),[R,T,F]=triad(r),midi=48+pcOf(r);
+  const pick=(ans,pool)=>shuffle([ans,...shuffle(pool.filter(x=>x!==ans)).slice(0,3)]);
+  const skip=`Skip a letter: ${r[0]} (skip ${LET[(LET.indexOf(r[0])+1)%7]}) ${T[0]} (skip ${LET[(LET.indexOf(r[0])+3)%7]}) ${F[0]}. Then fix the sharps or flats.`;
+  if(k===0) return {lv:'spell',type:'choice',key:'3'+r,prompt:`What's the 3rd of ${r} major?`,sub:'Root · 3rd · 5th',
+    choices:pick(T,[spellUp(r,3,2),spellUp(r,5,3),spellUp(r,2,1),spellUp(r,7,4)]),ans:T,midi:48+pcOf(T),
+    explain:`${r} major is ${R}–${T}–${F}. ${skip} A major 3rd is 4 frets above the root.`};
+  if(k===1) return {lv:'spell',type:'choice',key:'5'+r,prompt:`What's the 5th of ${r} major?`,sub:'Root · 3rd · 5th',
+    choices:pick(F,[spellUp(r,5,3),spellUp(r,9,5),T,F.length>1?F[0]:F+'♯']),ans:F,midi:48+pcOf(F),
+    explain:`${r} major is ${R}–${T}–${F}. The 5th is 7 frets above the root, the same note your power chord adds.`};
+  if(k===2){const roots=[r,...shuffle(TROOTS.filter(x=>x!==r&&!triad(r).includes(x))).slice(0,3)];
+    return {lv:'spell',type:'choice',key:'id'+r,prompt:`${R} – ${T} – ${F} is which chord?`,sub:'Read the first note',
+      choices:shuffle(roots).map(x=>x+' major'),ans:r+' major',midi,
+      explain:`The root names the chord, and it comes first: ${R}. So it's ${r} major.`};}
+  if(k===3){const j=rnd(['Root','3rd','5th']),n={Root:R,'3rd':T,'5th':F}[j];
+    return {lv:'spell',type:'choice',key:'j'+j+r,prompt:`In ${r} major (${R}–${T}–${F}), what job does ${n} do?`,sub:'Name, mood or body?',
+      choices:['Root','3rd','5th'],ans:j,midi:48+pcOf(n),explain:`${n} is the ${j==='Root'?'root':j}. ${JOB[j]}.`};}
+  const m=triad(r,true);
+  return {lv:'spell',type:'choice',key:'m'+r,prompt:`Turn ${r} major into ${r} minor. What's the new 3rd?`,sub:`${R}–${T}–${F} → ${r} minor`,
+    choices:pick(m[1],[T,spellUp(r,2,1),spellUp(r,5,3),spellUp(r,6,4)]),ans:m[1],midi:48+pcOf(m[1]),
+    explain:`Drop the 3rd one fret: ${T} becomes ${m[1]}. ${r} minor is ${m.join('–')}. Root and 5th stay put; only the mood changes.`};
+}
+function genTriadNeck(){
+  const k=rnd(['5','5','3','3','who']),s=rnd(k==='who'?[0,1,2]:[0,1,2,2,3]);
+  const t=s+1,up5=s===3?3:2,back3=s===3?0:1;
+  const lo=k==='3'?back3:0,hi=k==='5'?12-up5:12,f=lo+Math.floor(Math.random()*(hi-lo+1));
+  const p=pc(s,f),r=rootName(p),[R,T,F]=triad(r);
+  const root={s,f,label:R,cls:'root'};
+  if(k==='who'){
+    const j=rnd(['3rd','5th']),pos=j==='5th'?{s:t,f:f+up5}:{s:t,f:f-back3};
+    if(pos.f<0||pos.f>12)return genTriadNeck();
+    const n=j==='5th'?F:T;
+    return {lv:'triad',type:'choice',key:`w${s}.${f}${j}`,prompt:`The root is ${R}. What's the ? note?`,sub:`${r} major`,
+      show:[root,{...pos,label:'?'}],choices:['Root','3rd','5th'],ans:j,root:OPEN[s]+f,midi:OPEN[pos.s]+pos.f,
+      reveal:[root,{...pos,label:n,cls:'good'}],
+      explain:j==='5th'?`Next string thinner, ${up5===2?'two':'three'} frets up = the 5th (${n}). That's the power-chord shape.`
+        :`Next string thinner, ${back3?'one fret back':'same fret'} = the major 3rd (${n}).`};
+  }
+  const n=k==='5'?F:T,np=pcOf(n);
+  const ans=[];for(let g=0;g<=12;g++)if(pc(t,g)===np)ans.push({s:t,f:g});
+  const shape=k==='5'?`Next string thinner, ${up5===2?'two frets up':'three frets up (the B-string bump)'}: the power-chord shape.`
+    :`Next string thinner, ${back3?'one fret back toward the headstock':'same fret (the B-string bump)'}.`;
+  return {lv:'triad',type:'find',key:`${k}${s}.${f}`,prompt:`That's ${R}. Tap its ${k==='5'?'5th':'3rd'} on the ${SNAME[t]} string`,
+    sub:`${r} major = ${R}–${T}–${F}`,show:[root],tstr:t,ans,root:OPEN[s]+f,midi:OPEN[t]+(k==='5'?f+up5:f-back3),
+    explain:`${shape} The ${k==='5'?'5th':'3rd'} of ${r} is ${n}.`};
+}
+
 /* ---------- levels ---------- */
 const LEVELS=[
   {id:'lowE',title:'Low E landmarks',gen:()=>genPos('lowE',P(0,[0,3,5,7,8,10,12])),demo:()=>lab(P(0,[0,3,5,7,8,10,12])),
@@ -523,6 +584,12 @@ const LEVELS=[
    tip:'B string: 1 = C, 3 = D, 5 = E, 6 = F, 8 = G, 10 = A, 12 = B. It is the only string tuned a major third above its neighbor, which is why patterns shift here.'},
   {id:'sharps',title:'Sharps and flats, whole neck',gen:()=>genPos('sharps',ALLP(),{acc:true}),demo:()=>lab(ALLP()),
    tip:'Every fret between two natural notes has two names. One fret up from G is G♯; one fret down from A is A♭. Same fret, same sound. Find the nearest natural, then step.'},
+  {id:'spell',title:'Chord tones: name, mood, body',gen:genSpell,open:true,track:'Chord tones',
+   demo:()=>[{s:1,f:3,label:'C',cls:'root'},{s:2,f:2,label:'E',cls:'map'},{s:3,f:0,label:'G',cls:'map'},{s:4,f:1,label:'C',cls:'root'},{s:5,f:0,label:'E',cls:'map'}],
+   tip:'Every major chord is three notes: Root, 3rd, 5th. Remember them as name, mood, body. The root names the chord, the 3rd makes it happy (major) or sad (minor), the 5th gives it body. To spell any chord, skip a letter: C (skip D) E (skip F) G. That gives D–F–A and G–B–D too. Then fix sharps: a major 3rd is 4 frets above the root and the 5th is 7. Above: your open C chord is just C, E and G, repeated.'},
+  {id:'triad',title:'Chord tones on the neck',gen:genTriadNeck,track:'Chord tones',
+   demo:()=>[{s:1,f:3,label:'C',cls:'root'},{s:2,f:2,label:'E',cls:'map'},{s:2,f:5,label:'G',cls:'map'}],
+   tip:'From any root on the E, A or D string, step to the next thinner string. Two frets up is the 5th, the note your power chord adds. One fret back toward the headstock is the major 3rd. Root, 3rd, 5th make a little triangle. From the G string to the B string, everything shifts one fret up: the 3rd is at the same fret and the 5th is three frets up.'},
 ];
 const LIDX=Object.fromEntries(LEVELS.map((l,i)=>[l.id,i]));
 const lvInfo=id=>LEVELS[LIDX[id]]||XT[id]||LEVELS[0];
@@ -552,7 +619,7 @@ const today=()=>ds(new Date());
 const yday=()=>{const d=new Date();d.setDate(d.getDate()-1);return ds(d);};
 const liveStreak=()=>(S.last===today()||S.last===yday())?S.streak:0;
 const passes=i=>S.prog[LEVELS[i].id]?.passes||0;
-const unlocked=i=>i===0||passes(i-1)>0;
+const unlocked=i=>i===0||LEVELS[i].open||passes(i-1)>0;
 let view='home', L=null, tipOpen=false;
 const EX={mode:'nat',focus:null,sel:null,revealed:new Set(),view:'notes',root:9,scale:'minPent',lbl:'names',chord:null};
 
@@ -730,7 +797,7 @@ function finish(){
   }
   if(L.mode==='level'&&passed){
     const id=LEVELS[L.li].id,pr=S.prog[id]||{passes:0,best:0};
-    if(pr.passes===0&&LEVELS[L.li+1])unlockedNew=LEVELS[L.li+1].title;
+    if(pr.passes===0&&LEVELS[L.li+1]&&!LEVELS[L.li+1].open)unlockedNew=LEVELS[L.li+1].title;
     pr.passes++;pr.best=Math.max(pr.best,L.correct);S.prog[id]=pr;S.lvlLast=today();
   }
   L.result={passed,xp,unlockedNew,bonus,newBest};
@@ -956,7 +1023,8 @@ function homeView(){
   const rows=LEVELS.map((l,i)=>{
     const m=Math.min(passes(i),3),un=unlocked(i);
     const st=!un?'locked':m>=3?'mastered':(i===nextI?'current':'passed');
-    return `<li class="lvl ${st}"><button class="lvl-btn" data-act="level" data-i="${i}" ${un?'':'disabled'}>
+    const sec=l.track&&(i===0||LEVELS[i-1].track!==l.track)?`</ol><h2 class="section">${l.track} · new track</h2><ol class="path">`:'';
+    return sec+`<li class="lvl ${st}"><button class="lvl-btn" data-act="level" data-i="${i}" ${un?'':'disabled'}>
       <span class="inlay">${st==='mastered'?I.check:i+1}</span>
       <span class="lvl-txt"><span class="lvl-title">${l.title}</span>
       <span class="lvl-meta">${un?`Mastery ${m}/3`:`Pass level ${i} to unlock`}</span>
@@ -977,7 +1045,7 @@ function homeView(){
     <div class="tasks">${list}</div>
     ${any?`<details class="fmts"><summary>Swap review format</summary><div class="chips">${FKEYS.filter(k=>k!==tf).map(k=>`<button class="chip" data-act="review" data-f="${k}">${FORMATS[k].name}</button>`).join('')}</div></details>`:''}
     </section>
-    <h2 class="section">Your neck · 12 levels</h2><ol class="path">${rows}</ol>`;
+    <h2 class="section">Your neck · ${LEVELS.filter(l=>!l.track).length} levels</h2><ol class="path">${rows}</ol>`;
 }
 function lessonView(){
   if(L.state==='intro'&&L.mode==='review'){
@@ -1166,7 +1234,7 @@ function tipsView(){
 /* ---------- render + events ---------- */
 const app=document.getElementById('app'),nav=document.getElementById('nav');
 /* Last-updated stamp: bump UPDATED on every push */
-const UPDATED='2026-11-29T23:35:00-05:00';
+const UPDATED='2026-12-01T13:45:00-05:00';
 const stampHTML=()=>`<div class="stamp">Last updated ${new Date(UPDATED).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Detroit',timeZoneName:'short'})}</div>`;
 function render(toTop){
   const full=['lesson','result','game','gameover'].includes(view);
