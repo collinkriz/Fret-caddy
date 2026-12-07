@@ -1042,10 +1042,11 @@ function finish(){
     if(L.chordDaily)S.chordLast=today();else S.rev={last:today(),fmt:L.fmt};
     if(L.fmt==='lives'){newBest=L.correct>(S.bestLives||0);S.bestLives=Math.max(S.bestLives||0,L.correct);}
   }
+  if(L.sheetDaily)S.sheetLast=today();
   if(L.mode==='level'&&passed){
     const id=LEVELS[L.li].id,pr=S.prog[id]||{passes:0,best:0};
     if(pr.passes===0&&LEVELS[L.li+1]&&!LEVELS[L.li+1].open)unlockedNew=LEVELS[L.li+1].title;
-    pr.passes++;pr.best=Math.max(pr.best,L.correct);S.prog[id]=pr;S.lvlLast=today();
+    pr.passes++;pr.best=Math.max(pr.best,L.correct);S.prog[id]=pr;if(!L.sheetDaily)S.lvlLast=today();
   }
   L.result={passed,xp,unlockedNew,bonus,newBest};
   save();view='result';render(true);
@@ -1322,6 +1323,7 @@ function homeView(){
   const tasks=[];
   if(any)tasks.push({done:S.rev&&S.rev.last===today(),act:'review',attrs:`data-f="${tf}"`,t:'Daily review',sub:FORMATS[tf].name});
   tasks.push({done:S.chordLast===today(),act:'chordday',attrs:'',t:'Chord spelling review',sub:'10 questions · letters, families, minor'});
+  tasks.push({done:S.sheetLast===today(),act:'sheetday',attrs:'',t:'Cheat sheet drill',sub:'10 questions · loop, families, minor'});
   tasks.push({done:S.lvlLast===today(),act:'level',attrs:`data-i="${nextI}"`,t:any?'Next lesson':'First lesson',sub:LEVELS[nextI].title});
   DKEYS.forEach(k=>{const dd=D(k),r=dd.res[today()];tasks.push({done:dd.last===today(),act:'daily',attrs:`data-k="${k}"`,t:DNAME[k],sub:r?`${starStr(starsOf(k,r))} · ${dlyStreak(k)}-day streak`:'60-second daily challenge'});});
   const nDone=tasks.filter(t=>t.done).length,firstOpen=tasks.findIndex(t=>!t.done);
@@ -1540,7 +1542,7 @@ function tipsView(){
 /* ---------- render + events ---------- */
 const app=document.getElementById('app'),nav=document.getElementById('nav');
 /* Last-updated stamp: bump UPDATED on every push */
-const UPDATED='2026-12-06T22:15:00-05:00';
+const UPDATED='2026-12-06T22:25:00-05:00';
 const stampHTML=()=>`<div class="stamp">Last updated ${new Date(UPDATED).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Detroit',timeZoneName:'short'})}</div>`;
 function render(toTop){
   const full=['lesson','result','game','gameover'].includes(view);
@@ -1556,6 +1558,7 @@ function act(a,d){
   switch(a){
     case 'level':startLevel(+d.i);break;
     case 'review':startReview(d.f);break;
+    case 'sheetday':startLevel(LIDX.sheet);L.sheetDaily=true;break;
     case 'chordday':startReview('chords');L.chordDaily=true;render(true);break;
     case 'start':if(L.mode==='review')beginReview();else{L.state='ask';render(true);}break;
     case 'ans':answer(+d.v);break;
@@ -1571,7 +1574,7 @@ function act(a,d){
     case 'bundo':if(L&&L.state==='ask'&&L.build){const i=L.bsel??0;if(L.build[i])L.build[i]=null;else{const j=[2,1,0].find(k=>L.build[k]);if(j!=null){L.build[j]=null;L.bsel=j;}}render();}break;
     case 'bcheck':if(L&&L.state==='ask'&&L.build&&L.build.every(Boolean))answer(L.build.slice());break;
     case 'close':case 'home':clearInterval(timerId);view='home';L=null;render(true);break;
-    case 'again':{const cd=L.chordDaily;L.mode==='level'?startLevel(L.li):startReview(L.fmt);if(cd){L.chordDaily=true;render(true);}break;}
+    case 'again':{const cd=L.chordDaily,sd=L.sheetDaily;L.mode==='level'?startLevel(L.li):startReview(L.fmt);if(cd){L.chordDaily=true;render(true);}if(sd)L.sheetDaily=true;break;}
     case 'tip':tipOpen=!tipOpen;render();break;
     case 'sound':S.sound=!S.sound;save();render();if(S.sound)pluck(52);break;
     case 'tab':if(d.v==='explore')EX.from=null;view=d.v;render(true);break;
