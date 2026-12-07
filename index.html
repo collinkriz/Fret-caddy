@@ -722,7 +722,33 @@ function minorHTML(root){
 const spellCard=()=>`<div class="scard spellc"><p class="eyebrow">1 · Letters</p>${loopHTML()}
   <p class="eyebrow" style="margin-top:14px">2 · Fix with the family</p>${famHTML()}
   <p class="eyebrow" style="margin-top:14px">3 · Minor = lower the middle</p>${minorHTML()}</div>`;
-const SPELL_LV=['loop','family','minorL'];
+/* cheat-sheet drill: straight recall of the loop, families and minor rule */
+const FAMRULE_SHORT={'Plain letters':'Nothing to fix','Sharp the middle':'Middle gets a ♯','Flat the outsides':'Root and 5th get a ♭','Flat the root only':'Only the root gets a ♭','Sharp the top two':'3rd and 5th get a ♯','Sharp all three':'Every note gets a ♯'};
+function genSheet(){
+  const k=Math.floor(Math.random()*12),i=Math.floor(Math.random()*7),L0=LOOP[i],W=LOOPW[i];
+  const ch=(a,pool)=>shuffle([a,...shuffle(pool.filter(x=>x!==a)).slice(0,3)]);
+  const LOOPTXT='C E G B D F A (Cats Eat Goldfish, But Dogs Fetch Anything)';
+  const fam=rnd(FAMS),r0=rnd(fam.roots),famRoots=f=>f.roots.join(' ');
+  const Q=(key,prompt,sub,choices,ans,vis,explain,root)=>({lv:'sheet',type:'choice',key,prompt,sub,choices,ans,vis,root,midi:48+(root?pcOf(root):0),explain});
+  switch(k){
+    case 0:return Q('lw'+i,`In the loop, “${W}” stands for which letter?`,'Cats Eat Goldfish, But Dogs Fetch Anything',ch(L0,LET),L0,'loop',`${W} = ${L0}. The loop: ${LOOPTXT}.`,L0);
+    case 1:return Q('wl'+i,`Which word stands for ${L0}?`,'Cats Eat Goldfish, But Dogs Fetch Anything',ch(W,LOOPW),W,'loop',`${L0} = ${W}. The loop: ${LOOPTXT}.`,L0);
+    case 2:{const nx=LOOPW[(i+1)%7];return Q('nw'+i,`Finish it: … ${W} ___ …`,'Which word comes next in the loop?',ch(nx,LOOPW.filter(x=>x!==W)),nx,'loop',`${W} → ${nx}. ${i===6?'Anything wraps back to Cats. ':''}The loop: ${LOOPTXT}.`,L0);}
+    case 3:{const good='C E G B D F A',bad=['C D E F G A B','C E G D B F A','C F G B D E A','C E G B F D A'];
+      return Q('ord','Which is the chord-spelling loop?','Skip a letter each time',shuffle([good,...shuffle(bad).slice(0,3)]),good,'loop',`Skip a letter each time: ${LOOPTXT}, then back to C.`);}
+    case 4:return Q('fr'+r0,`${r0} major is in which family?`,'Step 2 · fix with the family',ch(fam.name,FAMS.map(f=>f.name)),fam.name,'fam',`${r0} is in ${fam.name}: ${fam.rule.toLowerCase()}. ${r0} major = ${triad(r0).join(' ')}.`,r0);
+    case 5:return Q('fn'+fam.name,`Which roots are in “${fam.name}”?`,'Step 2 · fix with the family',ch(famRoots(fam),FAMS.map(famRoots)),famRoots(fam),'fam',`${fam.name}: ${famRoots(fam)}. ${fam.rule}.`,fam.roots[0]);
+    case 6:return Q('fu'+fam.name,`What does “${fam.name}” mean?`,'What gets the sharp or flat?',ch(FAMRULE_SHORT[fam.name],Object.values(FAMRULE_SHORT)),FAMRULE_SHORT[fam.name],'fam',`${fam.name}: ${fam.rule.toLowerCase()}. Roots: ${famRoots(fam)}.`,fam.roots[0]);
+    case 7:return Q('fw'+r0,`What do you fix for ${r0} major?`,`Letters: ${loopTri(r0).join(' ')}`,ch(FAMRULE_SHORT[fam.name],Object.values(FAMRULE_SHORT)),FAMRULE_SHORT[fam.name],'fam',`${r0} is in ${fam.name}. ${loopTri(r0).join(' ')} → ${triad(r0).join(' ')}.`,r0);
+    case 8:return Q('mr','To turn a major chord minor, you…','Step 3',shuffle(['Lower the middle one fret','Raise the middle one fret','Lower the root one fret','Lower the 5th one fret']),'Lower the middle one fret','minor','Spell the major chord, then lower the middle (the 3rd) one fret. D F♯ A → D F A.','D');
+    case 9:return Q('mn','Going major → minor, what happens to the root and 5th?','Step 3',shuffle(['They never move','Both drop one fret','Both go up one fret','The 5th drops one fret']),'They never move','minor','Only the middle note moves. Root and 5th stay put.','D');
+    case 10:{const a=rnd(['A sharp becomes plain','A plain note becomes flat']),q=a.startsWith('A sharp')?'If the middle is a sharp (like F♯), lowering it…':'If the middle is plain (like E), lowering it…',ans=a.startsWith('A sharp')?'Makes it plain':'Makes it flat';
+      return Q('ms'+ans,q,'Minor = lower the middle',shuffle(['Makes it plain','Makes it flat','Makes it sharp','Leaves it alone']),ans,'minor',`${a}. D F♯ A → D F A. C E G → C E♭ G.`,ans==='Makes it plain'?'D':'C');}
+    default:{const maj=Math.random()<.5;const ans=maj?'C, F, G':'D, E, A';
+      return Q('pl'+maj,`Plain letters only, no sharps or flats: which chords come out ${maj?'major':'minor'}?`,'Bonus fact',shuffle(['C, F, G','D, E, A','A, B, C','E, F, G']),ans,'loop','Plain letters make C, F and G major, and D, E and A minor.',maj?'C':'D');}
+  }
+}
+const SPELL_LV=['loop','family','minorL','sheet'];
 
 function genLoop(){
   const k=Math.random(),r=rnd(LET),t=loopTri(r),i=LOOP.indexOf(r),midi=48+pcOf(r);
@@ -760,7 +786,7 @@ function genMinor(){
     choices:shuffle(opts),ans:m[1],root:r,minor:true,strum:strumOf(m),midi:48+pcOf(m[1]),explain:why};
 }
 /* feedback picture for spelling questions */
-const spellVis=q=>q.lv==='loop'||q.vis==='loop'?loopHTML(q.root):q.lv==='family'?famHTML(q.root,L&&L.state==='feedback'):q.lv==='minorL'?minorHTML(q.root):'';
+const spellVis=q=>q.lv==='loop'||q.vis==='loop'?loopHTML(q.root):q.lv==='family'||q.vis==='fam'?famHTML(q.root,q.lv==='family'&&L&&L.state==='feedback'):q.lv==='minorL'||q.vis==='minor'?minorHTML(q.root):'';
 
 /* ---------- levels ---------- */
 const LEVELS=[
@@ -796,6 +822,8 @@ const LEVELS=[
    tip:'The loop gives you the letters. The family tells you which ones get a sharp or flat. <b>C, F, G</b>: nothing to fix. <b>D, E, A</b>: sharp the middle note. <b>D♭, E♭, A♭</b>: flat the root and 5th, keep the middle plain. Then three loners: B♭ flats only the root, B sharps the top two, F♯ sharps all three. The first two families cover most of your setlist.'},
   {id:'minorL',title:'Minor: lower the middle',gen:genMinor,track:'Spell any chord',vis:()=>minorHTML('D'),
    tip:'Spell the major chord, then lower the middle note one fret. A sharp becomes plain, a plain note becomes flat. D F♯ A → D F A. C E G → C E♭ G. Root and 5th never move. Bonus: with plain letters only, C, F and G come out major and D, E and A come out minor.'},
+  {id:'sheet',title:'Cheat sheet drill',gen:genSheet,open:true,track:'Spell any chord',vis:()=>spellCard(),
+   tip:'Pure memory reps on the cheat sheet. The loop: <b>Cats Eat Goldfish, But Dogs Fetch Anything</b> = C E G B D F A. The families: C F G plain, D E A sharp the middle, D♭ E♭ A♭ flat the outsides, B♭ flat the root, B sharp the top two, F♯ sharp all three. Minor: lower the middle one fret.'},
   {id:'spell',title:'Chord tones: name, mood, body',gen:genSpell,open:true,track:'Chord tones',
    demo:()=>[{s:1,f:3,label:'C',cls:'root'},{s:2,f:2,label:'E',cls:'map'},{s:3,f:0,label:'G',cls:'map'},{s:4,f:1,label:'C',cls:'root'},{s:5,f:0,label:'E',cls:'map'}],
    tip:'Every major chord is three notes: Root, 3rd, 5th. Remember them as name, mood, body. The root names the chord, the 3rd makes it happy (major) or sad (minor), the 5th gives it body. To spell any chord, skip a letter: C (skip D) E (skip F) G. That gives D–F–A and G–B–D too. Then fix sharps: a major 3rd is 4 frets above the root and the 5th is 7. Above: your open C chord is just C, E and G, repeated.'},
@@ -935,12 +963,12 @@ function startReview(fmt){
   if(fmt==='weak'){focus=weakest(pool,Math.min(3,pool.length));gens=focus.map(i=>LEVELS[i].gen);seedN=6;}
   if(fmt==='twins'){gens=[genTwin,genTwin,genTwin];['octEA','octDG'].forEach(id=>{if(passes(LIDX[id])>0)gens.push(LEVELS[LIDX[id]].gen);});seedN=2;}
   if(fmt==='detect'){gens=[genWhich,genStep,genStep];seedN=2;}
-  if(fmt==='chords'){gens=[genLoop,genFamily,genFamily,genFamily,genMinor,genMinor,genTriadNeck];seedN=2;}
+  if(fmt==='chords'){gens=[genLoop,genSheet,genSheet,genFamily,genFamily,genFamily,genMinor,genMinor,genTriadNeck];seedN=2;}
   if(fmt==='lives'){seedN=3;n=12;}
   const seed=shuffle(S.missed).slice(0,seedN).map(q=>({...q,fromMissed:true}));
   // every review carries 3 chord-spelling questions
   const isTq=q=>q.lv==='tricks'||SPELL_LV.includes(q.lv);
-  const tq=fmt==='chords'?[]:makeQs([genLoop,genFamily,genMinor],3,seed.filter(isTq).slice(0,1));
+  const tq=fmt==='chords'?[]:makeQs([genLoop,genFamily,genMinor,genSheet],3,seed.filter(isTq).slice(0,1));
   const qs=shuffle(makeQs(gens,n-tq.length,fmt==='chords'?seed:seed.filter(q=>!isTq(q))).concat(tq));
   L={mode:'review',fmt,gens,focus,queue:qs.map(q=>({q,retry:false})),total:fmt==='lives'?0:qs.length,done:0,correct:0,state:'intro',last:null,lives:3,clock:CLOCK_MS};
   tipOpen=false;view='lesson';render(true);
@@ -1512,7 +1540,7 @@ function tipsView(){
 /* ---------- render + events ---------- */
 const app=document.getElementById('app'),nav=document.getElementById('nav');
 /* Last-updated stamp: bump UPDATED on every push */
-const UPDATED='2026-12-06T22:05:00-05:00';
+const UPDATED='2026-12-06T22:15:00-05:00';
 const stampHTML=()=>`<div class="stamp">Last updated ${new Date(UPDATED).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Detroit',timeZoneName:'short'})}</div>`;
 function render(toTop){
   const full=['lesson','result','game','gameover'].includes(view);
