@@ -118,6 +118,32 @@ button{font:inherit;color:inherit}
 .slots span{flex:1;text-align:center;padding:8px 4px;border-radius:12px;border:2px dashed var(--line);font:700 20px/1 var(--f-display)}
 .slots span small{display:block;font:700 10px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
 .slots span.on{border-style:solid;border-color:var(--good);color:var(--good)}
+.slots span.fill{border-style:solid;border-color:var(--accent)}
+.slots span.bad{border-style:solid;border-color:var(--bad);color:var(--bad)}
+.loop{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:10px 0 0}
+.loop span{display:grid;justify-items:center;gap:4px;padding:9px 0 7px;border-radius:10px;border:1px solid var(--line);background:var(--surface);min-width:0}
+.loop b{font:700 24px/1 var(--f-display)}
+.loop small{font:700 9.5px/1 var(--f-body);color:var(--muted);letter-spacing:-.02em;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.loop span.on{background:var(--accent-soft);border-color:var(--accent)}
+.loop span.on b{color:var(--accent)}
+.loop span.r{background:var(--accent)}
+.loop span.r b,.loop span.r small{color:var(--on-accent)}
+.loopcap{font:600 13px/1.3 var(--f-mono);color:var(--muted);margin:6px 0 0;text-align:center}
+.fam{display:grid;gap:6px;margin:10px 0 0}
+.fam>div{display:grid;grid-template-columns:116px 1fr;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface)}
+.fam>div.on{border-color:var(--accent);background:var(--accent-soft)}
+.fam .fr{display:flex;gap:4px}
+.fam .fr b{font:700 17px/1 var(--f-display);flex:0 0 36px;padding:6px 0;text-align:center;border-radius:7px;background:var(--bg)}
+.fam .fr b.on{background:var(--accent);color:var(--on-accent)}
+.fam p{margin:0;font-size:15px;line-height:1.25}
+.fam p em{display:block;font:500 12.5px/1.3 var(--f-body);color:var(--muted);font-style:normal;margin-top:2px}
+.spellc{margin-top:12px}
+.tipbox .loop span,.tipbox .fam>div{background:var(--surface)}
+.brow{display:flex;gap:10px;margin-top:12px}
+.brow .key{flex:1}
+.key.sm{font-size:21px;min-height:52px}
+.key.go{background:var(--accent);border-color:var(--accent);color:var(--on-accent);box-shadow:0 3px 0 var(--accent-deep)}
+.bld .key:disabled,.brow .key:disabled{opacity:.4}
 
 .neckwrap{display:flex;justify-content:center;margin-block:10px 12px}
 .neck{width:100%;max-width:300px;height:auto;display:block;user-select:none;-webkit-user-select:none}
@@ -663,6 +689,77 @@ function genTrick(){
   return {lv:'tricks',type:'choice',key,prompt,choices:choices.length>3?shuffle(choices):choices,ans,midi:48,explain};
 }
 
+/* ---------- spell any chord: Cats Eat Goldfish loop → family fix → minor ---------- */
+const LOOP=['C','E','G','B','D','F','A'],LOOPW=['Cats','Eat','Goldfish','But','Dogs','Fetch','Anything'];
+const loopTri=r=>{const i=LOOP.indexOf(r[0]);return [0,1,2].map(k=>LOOP[(i+k)%7]);};
+const wordsOf=r=>loopTri(r).map(x=>LOOPW[LOOP.indexOf(x)]).join(' ');
+const FAMS=[
+  {name:'Plain letters',roots:['C','F','G'],rule:'Nothing to fix'},
+  {name:'Sharp the middle',roots:['D','E','A'],rule:'The middle note gets a ♯'},
+  {name:'Flat the outsides',roots:['D♭','E♭','A♭'],rule:'Root and 5th get a ♭, middle stays plain'},
+  {name:'Flat the root only',roots:['B♭'],rule:'Only the root gets a ♭'},
+  {name:'Sharp the top two',roots:['B'],rule:'3rd and 5th get a ♯'},
+  {name:'Sharp all three',roots:['F♯'],rule:'Every note gets a ♯'},
+];
+const famOf=r=>FAMS.find(f=>f.roots.includes(r));
+const strumOf=notes=>{const m0=48+pcOf(notes[0]);return [0,...notes.slice(1).map(n=>(pcOf(n)-pcOf(notes[0])+12)%12),12].map(d=>m0+d);};
+function loopHTML(root){
+  const i=root?LOOP.indexOf(root[0]):-1,on=k=>i>=0&&(k-i+7)%7<3;
+  return `<div class="loop" role="img" aria-label="Cats Eat Goldfish, But Dogs Fetch Anything: C E G B D F A">${LOOP.map((l,k)=>`<span class="${on(k)?'on':''}${k===i?' r':''}"><b>${l}</b><small>${LOOPW[k]}</small></span>`).join('')}</div>
+  <p class="loopcap">${i>=0?`${root[0]} chord: ${wordsOf(root)} → ${loopTri(root).join(' ')}`:'Start on any letter, take it plus the next two. A loops back to C.'}</p>`;
+}
+function famHTML(root,only){
+  return `<div class="fam">${FAMS.filter(f=>!only||f.roots.includes(root)).map(f=>{const on=root&&f.roots.includes(root);
+    return `<div class="${on?'on':''}"><span class="fr">${f.roots.map(r=>`<b class="${r===root?'on':''}">${r}</b>`).join('')}</span><p><strong>${f.name}</strong><em>${on?`${root} = ${triad(root).join(' ')}`:f.rule}</em></p></div>`;}).join('')}</div>`;
+}
+function minorHTML(root){
+  const r=root||'D',M=triad(r),m=triad(r,true);
+  return `<div class="fam"><div class="on"><span class="fr"><b>${M[0]}</b><b class="on">${M[1]}</b><b>${M[2]}</b></span><p><strong>${r} major</strong><em>Spell the major chord first</em></p></div>
+    <div class="on"><span class="fr"><b>${m[0]}</b><b class="on">${m[1]}</b><b>${m[2]}</b></span><p><strong>${r} minor</strong><em>Lower the middle one fret: ${M[1]} → ${m[1]}</em></p></div></div>`;
+}
+const spellCard=()=>`<div class="scard spellc"><p class="eyebrow">1 · Letters</p>${loopHTML()}
+  <p class="eyebrow" style="margin-top:14px">2 · Fix with the family</p>${famHTML()}
+  <p class="eyebrow" style="margin-top:14px">3 · Minor = lower the middle</p>${minorHTML()}</div>`;
+const SPELL_LV=['loop','family','minorL'];
+
+function genLoop(){
+  const k=Math.random(),r=rnd(LET),t=loopTri(r),i=LOOP.indexOf(r),midi=48+pcOf(r);
+  const ex=`${wordsOf(r)}: ${t.join(' ')}.`;
+  if(k<.6)return {lv:'loop',type:'build',acc:false,key:'b'+r,prompt:`Chord on ${r}: which three letters?`,sub:'Tap them in order. Letters only.',
+    ans:t,root:r,strum:strumOf(t),midi,explain:ex};
+  if(k<.8){const nx=LOOP[(i+1)%7];
+    return {lv:'loop',type:'choice',key:'n'+r,prompt:`In the loop, what comes after ${r}?`,sub:'Cats Eat Goldfish, But Dogs Fetch Anything',
+      choices:shuffle([nx,...shuffle(LET.filter(x=>x!==nx&&x!==r)).slice(0,3)]),ans:nx,root:r,midi:48+pcOf(nx),
+      explain:`${LOOPW[i]} → ${LOOPW[(i+1)%7]}. ${r} → ${nx}.`};}
+  return {lv:'loop',type:'choice',key:'w'+r,prompt:`${t.join(' – ')} is a chord built on which letter?`,sub:'The first word names it',
+    choices:shuffle([r,t[1],t[2],LOOP[(i+3)%7]]),ans:r,root:r,strum:strumOf(t),midi,explain:`It starts on ${r}. ${ex}`};
+}
+const FROOTS=['C','F','G','D','E','A','C','F','G','D','E','A','D♭','E♭','A♭','B♭','B','F♯'];
+function genFamily(){
+  const r=rnd(FROOTS),t=triad(r),f=famOf(r),midi=48+pcOf(r);
+  const why=`Letters: ${loopTri(r).join(' ')}. ${f.name}: ${f.rule.toLowerCase()}. ${r} major = ${t.join(' ')}.`;
+  if(Math.random()<.7)return {lv:'family',type:'build',acc:true,key:'b'+r,prompt:`Spell ${r} major`,sub:'Letters first, then tap ♯ or ♭ to fix one',
+    ans:t,root:r,strum:strumOf(t),midi,explain:why};
+  return {lv:'family',type:'choice',key:'f'+r,prompt:`What do you fix for ${r} major?`,sub:`Letters: ${loopTri(r).join(' ')}`,
+    choices:shuffle([f.name,...shuffle(FAMS.filter(x=>x!==f).map(x=>x.name)).slice(0,3)]),ans:f.name,root:r,strum:strumOf(t),midi,explain:why};
+}
+function genMinor(){
+  const k=Math.random();
+  if(k<.2){const r=rnd(['C','D','E','F','G','A']),t=loopTri(r),maj='CFG'.includes(r);
+    return {lv:'minorL',type:'choice',key:'p'+r,prompt:`${t.join(' – ')}, no sharps or flats. Major or minor?`,sub:'Plain letters only',
+      choices:['Major','Minor'],ans:maj?'Major':'Minor',root:r,vis:'loop',strum:strumOf(t),midi:48+pcOf(r),
+      explain:`Plain letters make C, F and G major, and D, E and A minor. So ${t.join(' ')} is ${r} ${maj?'major':'minor'}.`};}
+  const r=rnd(['C','D','E','F','G','A','B']),M=triad(r),m=triad(r,true);
+  const why=`${r} major is ${M.join(' ')}. Lower the middle one fret: ${M[1]} → ${m[1]}. ${r} minor = ${m.join(' ')}.`;
+  if(k<.65)return {lv:'minorL',type:'build',acc:true,key:'b'+r,prompt:`Spell ${r} minor`,sub:'Major first, then lower the middle',
+    ans:m,root:r,minor:true,strum:strumOf(m),midi:48+pcOf(r),explain:why};
+  const opts=[...new Set([m[1],M[1],spellUp(r,5,3),spellUp(r,2,1)])];
+  return {lv:'minorL',type:'choice',key:'c'+r,prompt:`${r} major is ${M.join(' – ')}. What's the middle note of ${r} minor?`,sub:'Only one note moves',
+    choices:shuffle(opts),ans:m[1],root:r,minor:true,strum:strumOf(m),midi:48+pcOf(m[1]),explain:why};
+}
+/* feedback picture for spelling questions */
+const spellVis=q=>q.lv==='loop'||q.vis==='loop'?loopHTML(q.root):q.lv==='family'?famHTML(q.root,L&&L.state==='feedback'):q.lv==='minorL'?minorHTML(q.root):'';
+
 /* ---------- levels ---------- */
 const LEVELS=[
   {id:'lowE',title:'Low E landmarks',gen:()=>genPos('lowE',P(0,[0,3,5,7,8,10,12])),demo:()=>lab(P(0,[0,3,5,7,8,10,12])),
@@ -691,6 +788,12 @@ const LEVELS=[
    tip:'B string: 1 = C, 3 = D, 5 = E, 6 = F, 8 = G, 10 = A, 12 = B. It is the only string tuned a major third above its neighbor, which is why patterns shift here.'},
   {id:'sharps',title:'Sharps and flats, whole neck',gen:()=>genPos('sharps',ALLP(),{acc:true}),demo:()=>lab(ALLP()),
    tip:'Every fret between two natural notes has two names. One fret up from G is G♯; one fret down from A is A♭. Same fret, same sound. Find the nearest natural, then step.'},
+  {id:'loop',title:'Cats Eat Goldfish',gen:genLoop,open:true,track:'Spell any chord',vis:()=>loopHTML('D'),
+   tip:'Every chord is three letters, skipping one letter each time. Write the letters in skip order and you get a loop: C E G B D F A, then back to C. Remember it as <b>Cats Eat Goldfish, But Dogs Fetch Anything</b>. To spell a chord, start on its letter and take the next two words. D: Dogs Fetch Anything = D F A. A wraps around: Anything Cats Eat = A C E.'},
+  {id:'family',title:'Chord families',gen:genFamily,track:'Spell any chord',vis:()=>famHTML(),
+   tip:'The loop gives you the letters. The family tells you which ones get a sharp or flat. <b>C, F, G</b>: nothing to fix. <b>D, E, A</b>: sharp the middle note. <b>D♭, E♭, A♭</b>: flat the root and 5th, keep the middle plain. Then three loners: B♭ flats only the root, B sharps the top two, F♯ sharps all three. The first two families cover most of your setlist.'},
+  {id:'minorL',title:'Minor: lower the middle',gen:genMinor,track:'Spell any chord',vis:()=>minorHTML('D'),
+   tip:'Spell the major chord, then lower the middle note one fret. A sharp becomes plain, a plain note becomes flat. D F♯ A → D F A. C E G → C E♭ G. Root and 5th never move. Bonus: with plain letters only, C, F and G come out major and D, E and A come out minor.'},
   {id:'spell',title:'Chord tones: name, mood, body',gen:genSpell,open:true,track:'Chord tones',
    demo:()=>[{s:1,f:3,label:'C',cls:'root'},{s:2,f:2,label:'E',cls:'map'},{s:3,f:0,label:'G',cls:'map'},{s:4,f:1,label:'C',cls:'root'},{s:5,f:0,label:'E',cls:'map'}],
    tip:'Every major chord is three notes: Root, 3rd, 5th. Remember them as name, mood, body. The root names the chord, the 3rd makes it happy (major) or sad (minor), the 5th gives it body. To spell any chord, skip a letter: C (skip D) E (skip F) G. That gives D–F–A and G–B–D too. Then fix sharps: a major 3rd is 4 frets above the root and the 5th is 7. Above: your open C chord is just C, E and G, repeated.'},
@@ -709,7 +812,7 @@ const FORMATS={
   weak:{name:'Weak spots',blurb:'Built from the levels you’ve been missing most lately, plus extra room for missed questions.'},
   twins:{name:'Twin notes',blurb:'A note is on the board. Find the same note on a different string. Connects the strings to each other.'},
   detect:{name:'Fret detective',blurb:'Which string has that note at fret 7? Walk from G up to B. Puzzles you solve with the rules, not memory.'},
-  chords:{name:'Chord tricks',blurb:'All chord tones: the tricks themselves, chord spelling, and root–3rd–5th shapes on the neck.'},
+  chords:{name:'Chord spelling',blurb:'Spell any chord: letters from the Cats Eat Goldfish loop, fix them with the family, lower the middle for minor. Plus one shape on the neck.'},
 };
 const FKEYS=Object.keys(FORMATS);
 const todayFmt=()=>FKEYS[((dayNo()%FKEYS.length)+FKEYS.length)%FKEYS.length];
@@ -830,12 +933,13 @@ function startReview(fmt){
   if(fmt==='weak'){focus=weakest(pool,Math.min(3,pool.length));gens=focus.map(i=>LEVELS[i].gen);seedN=6;}
   if(fmt==='twins'){gens=[genTwin,genTwin,genTwin];['octEA','octDG'].forEach(id=>{if(passes(LIDX[id])>0)gens.push(LEVELS[LIDX[id]].gen);});seedN=2;}
   if(fmt==='detect'){gens=[genWhich,genStep,genStep];seedN=2;}
-  if(fmt==='chords'){gens=[genTrick,genTrick,genTrick,genSpell,genSpell,genTriadNeck];seedN=2;}
+  if(fmt==='chords'){gens=[genLoop,genFamily,genFamily,genFamily,genMinor,genMinor,genTriadNeck];seedN=2;}
   if(fmt==='lives'){seedN=3;n=12;}
   const seed=shuffle(S.missed).slice(0,seedN).map(q=>({...q,fromMissed:true}));
-  // every review carries 3 chord-trick flashcards
-  const tq=fmt==='chords'?[]:makeQs([genTrick],3,seed.filter(q=>q.lv==='tricks'));
-  const qs=shuffle(makeQs(gens,n-tq.length,fmt==='chords'?seed:seed.filter(q=>q.lv!=='tricks')).concat(tq));
+  // every review carries 3 chord-spelling questions
+  const isTq=q=>q.lv==='tricks'||SPELL_LV.includes(q.lv);
+  const tq=fmt==='chords'?[]:makeQs([genLoop,genFamily,genMinor],3,seed.filter(isTq).slice(0,1));
+  const qs=shuffle(makeQs(gens,n-tq.length,fmt==='chords'?seed:seed.filter(q=>!isTq(q))).concat(tq));
   L={mode:'review',fmt,gens,focus,queue:qs.map(q=>({q,retry:false})),total:fmt==='lives'?0:qs.length,done:0,correct:0,state:'intro',last:null,lives:3,clock:CLOCK_MS};
   tipOpen=false;view='lesson';render(true);
 }
@@ -855,6 +959,7 @@ function rtick(){
 function check(q,v){
   if(q.type==='find')return q.ans.some(a=>a.s===v.s&&a.f===v.f);
   if(q.type==='choice')return q.choices[v]===q.ans;
+  if(q.type==='build')return v.length===q.ans.length&&v.every((x,i)=>x===q.ans[i]);
   return v===q.ans;
 }
 function answer(v){
@@ -878,7 +983,8 @@ function answer(v){
   if(q.type==='find'){
     if(q.root!=null){pluck(q.root);pluck(OPEN[v.s]+v.f,.35);if(!ok)pluck(q.midi,.9);}
     else{pluck(OPEN[v.s]+v.f);if(!ok)pluck(q.ans[0].s!=null?OPEN[q.ans[0].s]+q.ans[0].f:q.midi,.6);}
-  } else pluck(q.midi);
+  } else if(q.strum&&(q.type==='build'||ok))q.strum.forEach((m,i)=>pluck(m,i*.07));
+  else pluck(q.midi);
   render();
   const b=document.querySelector('.sheet .btn');if(b)b.focus({preventScroll:true});
 }
@@ -889,7 +995,7 @@ function next(){
     if(L.queue.length<3)makeQs(L.gens,6).forEach(q=>L.queue.push({q,retry:false}));
   }
   if(!L.queue.length)return finish();
-  L.state='ask';L.last=null;tipOpen=false;
+  L.state='ask';L.last=null;L.build=[];tipOpen=false;
   if(L.fmt==='clock')L.clockStart=Date.now();
   render(true);
 }
@@ -1185,7 +1291,7 @@ function homeView(){
   const tf=todayFmt(),mc=S.missed.length;
   const tasks=[];
   if(any)tasks.push({done:S.rev&&S.rev.last===today(),act:'review',attrs:`data-f="${tf}"`,t:'Daily review',sub:FORMATS[tf].name});
-  tasks.push({done:S.chordLast===today(),act:'chordday',attrs:'',t:'Chord tricks review',sub:'10 questions · tricks, spelling, shapes'});
+  tasks.push({done:S.chordLast===today(),act:'chordday',attrs:'',t:'Chord spelling review',sub:'10 questions · letters, families, minor'});
   tasks.push({done:S.lvlLast===today(),act:'level',attrs:`data-i="${nextI}"`,t:any?'Next lesson':'First lesson',sub:LEVELS[nextI].title});
   DKEYS.forEach(k=>{const dd=D(k),r=dd.res[today()];tasks.push({done:dd.last===today(),act:'daily',attrs:`data-k="${k}"`,t:DNAME[k],sub:r?`${starStr(starsOf(k,r))} · ${dlyStreak(k)}-day streak`:'60-second daily challenge'});});
   const nDone=tasks.filter(t=>t.done).length,firstOpen=tasks.findIndex(t=>!t.done);
@@ -1205,18 +1311,18 @@ function lessonView(){
     const F=FORMATS[L.fmt];
     const extra=L.fmt==='weak'?`<p class="focus">Focus today: ${L.focus.map(i=>LEVELS[i].title).join(' · ')}</p>`
       :L.fmt==='lives'&&S.bestLives?`<p class="focus">Your best: ${S.bestLives} correct</p>`
-      :L.fmt==='chords'?trickSheet()
+      :L.fmt==='chords'?spellCard()
       :L.fmt==='twins'||L.fmt==='detect'?`<p class="tip" style="font-size:16px">${XT[L.fmt==='twins'?'twin':'which'].tip}</p>`:'';
-    const trk=L.fmt==='chords'?'':`<p class="focus">Plus 3 chord-trick flashcards</p>`;
+    const trk=L.fmt==='chords'?'':`<p class="focus">Plus 3 chord-spelling questions</p>`;
     return `<div class="lhead"><button class="iconbtn" data-act="close" aria-label="Close review">${I.x}</button><div class="bar"><i style="width:0"></i></div><span></span>${orientBtn()}${soundBtn()}</div>
-    <section class="intro"><p class="lvno">${L.chordDaily?'Daily chord tricks':'Daily review'}${!L.chordDaily&&L.fmt===todayFmt()?` · #${dayNo()}`:''}</p><h1>${L.chordDaily?'Chord tricks review':F.name}</h1><p class="tip">${L.chordDaily?'Ten quick questions. Scan the sheet, then go.':F.blurb}</p>${extra}${trk}
+    <section class="intro"><p class="lvno">${L.chordDaily?'Daily chord spelling':'Daily review'}${!L.chordDaily&&L.fmt===todayFmt()?` · #${dayNo()}`:''}</p><h1>${L.chordDaily?'Chord spelling review':F.name}</h1><p class="tip">${L.chordDaily?'Three steps for any chord: letters from the loop, fix with the family, lower the middle for minor. Scan it, then go.':F.blurb}</p>${extra}${trk}
     <button class="btn primary" data-act="start">${L.fmt==='lives'?'Start':L.fmt==='clock'?'Start the clock':'Start 10 questions'}</button></section>`;
   }
   if(L.state==='intro'){
     const l=LEVELS[L.li];
     return `<div class="lhead"><button class="iconbtn" data-act="close" aria-label="Close lesson">${I.x}</button><div class="bar"><i style="width:0"></i></div><span></span>${orientBtn()}${soundBtn()}</div>
     <section class="intro"><p class="lvno">Level ${String(L.li+1).padStart(2,'0')} · the trick</p><h1>${l.title}</h1><p class="tip">${l.tip}</p>
-    ${l.demo?`<div class="neckwrap">${neck({show:l.demo()})}</div>`:''}
+    ${l.vis?l.vis():''}${l.demo?`<div class="neckwrap">${neck({show:l.demo()})}</div>`:''}
     <button class="btn primary" data-act="start">Start 10 questions</button></section>`;
   }
   const it=L.queue[0],q=it.q,fb=L.state==='feedback',last=L.last;
@@ -1239,9 +1345,20 @@ function lessonView(){
     pad=`<div class="pad ${q.grid}">${order.map(p=>`<button class="key ${cls(p===q.ans,fb&&last.v===p)}" data-act="ans" data-v="${p}" ${fb?'disabled':''}>${SH[p]}${q.grid==='all'&&!isNat(p)?`<small>${FL[p]}</small>`:''}</button>`).join('')}</div>`;
   } else if(q.type==='choice'){
     pad=`<div class="pad choice">${q.choices.map((c,i)=>`<button class="key ${cls(c===q.ans,fb&&last.v===i)}" data-act="ans" data-v="${i}" ${fb?'disabled':''}>${c}</button>`).join('')}</div>`;
-  } else pad=`<h1 class="prompt below">${q.prompt}</h1>`;
+  } else if(q.type!=='build')pad=`<h1 class="prompt below">${q.prompt}</h1>`;
+  let build='';
+  if(q.type==='build'){
+    const cur=fb?last.v:(L.build||[]),full=cur.length>=3;
+    build=`<div class="slots">${['Root','3rd','5th'].map((j,k)=>{const v=cur[k];const c=fb?(v===q.ans[k]?'on':'bad'):v?'fill':'';
+      return `<span class="${c}"><small>${j}</small>${v||'?'}</span>`;}).join('')}</div>`;
+    const off=fb?'disabled':'';
+    pad=`<div class="pad nat bld">${ANS_NAT.map(p=>`<button class="key" data-act="bl" data-v="${SH[p]}" ${fb||full?'disabled':''}>${SH[p]}</button>`).join('')}</div>
+      <div class="brow">${q.acc?`<button class="key sm" data-act="bacc" data-v="♭" ${fb||!cur.length?'disabled':''} aria-label="Flat the last note">♭</button><button class="key sm" data-act="bacc" data-v="♯" ${fb||!cur.length?'disabled':''} aria-label="Sharp the last note">♯</button>`:''}
+      <button class="key sm" data-act="bundo" ${fb||!cur.length?'disabled':''}>Undo</button>${q.acc?`<button class="key sm go" data-act="bcheck" ${fb||!full?'disabled':''}>Check</button>`:''}</div>`;
+  }
+  if(fb&&SPELL_LV.includes(q.lv))build+=spellVis(q);
   const praise=['Nice.','Nailed it.','Clean.','Locked in.','That’s the one.','On the money.'];
-  const correctTxt=q.type==='name'?nm(q.ans):q.type==='choice'?q.ans:'';
+  const correctTxt=q.type==='name'?nm(q.ans):q.type==='choice'?q.ans:q.type==='build'?q.ans.join(' – '):'';
   const sheet=fb?`<div class="sheet ${last.ok?'':'bad'}" role="status" aria-live="polite"><div class="sheet-in">
     <h2>${last.ok?rnd(praise):'Not quite'}</h2>
     <p>${!last.ok&&correctTxt?`Answer: <strong>${correctTxt}</strong>. `:''}${q.explain}${!last.ok?' You’ll see this one again.':''}</p>
@@ -1256,12 +1373,12 @@ function lessonView(){
     <button class="iconbtn" data-act="tip" aria-pressed="${tipOpen}" aria-label="Show the trick">${I.bulb}</button>${orientBtn()}${soundBtn()}</div>`+stage('',`
     <p class="eyebrow">${it.retry?'Second try':L.mode==='review'?fname+(L.fmt==='clock'?` · ${L.done+1} of ${L.total}`:''):'Level '+(L.li+1)}${fname===lv.title?'':' · '+lv.title}</p>
     ${q.type==='find'?'':`<h1 class="prompt">${q.prompt}</h1>${q.sub?`<p class="sub">${q.sub}</p>`:''}`}
-    ${tipOpen?`<div class="tipbox"><strong>The trick</strong>${CHORD_LV.includes(q.lv)?trickSheet():`<p>${lv.tip}</p>`}</div>`:''}`,nk,pad)+sheet;
+    ${tipOpen?`<div class="tipbox"><strong>The trick</strong>${SPELL_LV.includes(q.lv)?`<p>${lv.tip}</p>${spellVis(q)}`:CHORD_LV.includes(q.lv)?trickSheet():`<p>${lv.tip}</p>`}</div>`:''}${build}`,nk,pad)+sheet;
 }
 function resultView(){
   const r=L.result,pct=L.correct/L.total;
   const lives=L.fmt==='lives',clock=L.fmt==='clock';
-  const title=L.chordDaily?'Daily chord tricks':L.mode==='review'?'Daily review · '+FORMATS[L.fmt].name:LEVELS[L.li].title;
+  const title=L.chordDaily?'Daily chord spelling':L.mode==='review'?'Daily review · '+FORMATS[L.fmt].name:LEVELS[L.li].title;
   const h=lives?(r.newBest?'New best':r.passed?'Strong run':'Three strikes')
     :clock&&L.timeout?'Time’s up':pct===1?'Perfect run':r.passed?'Lesson complete':'Almost there';
   const m=L.mode==='level'?Math.min(passes(L.li),3):null;
@@ -1382,6 +1499,7 @@ function exploreView(){
 const acc2=p=>isNat(p)?'':`<small>${FL[p]}</small>`;
 function tipsView(){
   return header()+`<h1 class="page-h">Tricks</h1><p class="sub" style="margin:0">Every shortcut from the levels, in one place.</p>
+    <h2 class="section">Spell any chord</h2>${spellCard()}
     <h2 class="section">Chord cheat sheet</h2>${trickSheet()}
     <h2 class="section">In level order</h2>
     <ol class="tips">${LEVELS.map((l,i)=>`<li><span class="tnum">${i+1}</span><div><h3>${l.title}</h3><p>${l.tip}</p></div></li>`).join('')}</ol>`;
@@ -1390,7 +1508,7 @@ function tipsView(){
 /* ---------- render + events ---------- */
 const app=document.getElementById('app'),nav=document.getElementById('nav');
 /* Last-updated stamp: bump UPDATED on every push */
-const UPDATED='2026-12-01T13:55:00-05:00';
+const UPDATED='2026-12-06T21:20:00-05:00';
 const stampHTML=()=>`<div class="stamp">Last updated ${new Date(UPDATED).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Detroit',timeZoneName:'short'})}</div>`;
 function render(toTop){
   const full=['lesson','result','game','gameover'].includes(view);
@@ -1411,6 +1529,11 @@ function act(a,d){
     case 'ans':answer(+d.v);break;
     case 'tap':answer({s:+d.s,f:+d.f});break;
     case 'next':next();break;
+    case 'bl':if(L&&L.state==='ask'){L.build=L.build||[];if(L.build.length<3){L.build.push(d.v);pluck(48+pcOf(d.v));
+      if(!L.queue[0].q.acc&&L.build.length===3)answer(L.build.slice());else render();}}break;
+    case 'bacc':if(L&&L.state==='ask'&&L.build&&L.build.length){const i=L.build.length-1,b=L.build[i][0];L.build[i]=L.build[i]===b+d.v?b:b+d.v;pluck(48+pcOf(L.build[i]));render();}break;
+    case 'bundo':if(L&&L.state==='ask'&&L.build&&L.build.length){L.build.pop();render();}break;
+    case 'bcheck':if(L&&L.state==='ask'&&L.build&&L.build.length===3)answer(L.build.slice());break;
     case 'close':case 'home':clearInterval(timerId);view='home';L=null;render(true);break;
     case 'again':{const cd=L.chordDaily;L.mode==='level'?startLevel(L.li):startReview(L.fmt);if(cd){L.chordDaily=true;render(true);}break;}
     case 'tip':tipOpen=!tipOpen;render();break;
