@@ -115,11 +115,13 @@ button{font:inherit;color:inherit}
 .tipbox .tsheet .tr{font-size:14px}
 .tipbox .tmore{padding:0 0 8px}
 .slots{display:flex;gap:8px;margin-top:8px}
-.slots span{flex:1;text-align:center;padding:8px 4px;border-radius:12px;border:2px dashed var(--line);font:700 20px/1 var(--f-display)}
-.slots span small{display:block;font:700 10px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
-.slots span.on{border-style:solid;border-color:var(--good);color:var(--good)}
-.slots span.fill{border-style:solid;border-color:var(--accent)}
-.slots span.bad{border-style:solid;border-color:var(--bad);color:var(--bad)}
+.slots>*{flex:1;text-align:center;padding:8px 4px;border-radius:12px;border:2px dashed var(--line);font:700 20px/1 var(--f-display)}
+.slots>* small{display:block;font:700 10px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.slots>*.on{border-style:solid;border-color:var(--good);color:var(--good)}
+.slots>*.fill{border-style:solid;border-color:var(--accent)}
+.slots>*.bad{border-style:solid;border-color:var(--bad);color:var(--bad)}
+.slots button{appearance:none;background:none;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.slots button.sel{border-style:solid;border-color:var(--accent);border-width:3px;background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .loop{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:10px 0 0}
 .loop span{display:grid;justify-items:center;gap:4px;padding:9px 0 7px;border-radius:10px;border:1px solid var(--line);background:var(--surface);min-width:0}
 .loop b{font:700 24px/1 var(--f-display)}
@@ -738,7 +740,7 @@ const FROOTS=['C','F','G','D','E','A','C','F','G','D','E','A','D♭','E♭','A�
 function genFamily(){
   const r=rnd(FROOTS),t=triad(r),f=famOf(r),midi=48+pcOf(r);
   const why=`Letters: ${loopTri(r).join(' ')}. ${f.name}: ${f.rule.toLowerCase()}. ${r} major = ${t.join(' ')}.`;
-  if(Math.random()<.7)return {lv:'family',type:'build',acc:true,key:'b'+r,prompt:`Spell ${r} major`,sub:'Letters first, then tap ♯ or ♭ to fix one',
+  if(Math.random()<.7)return {lv:'family',type:'build',acc:true,key:'b'+r,prompt:`Spell ${r} major`,sub:'Letters first, then tap a box and ♯ or ♭ to fix it',
     ans:t,root:r,strum:strumOf(t),midi,explain:why};
   return {lv:'family',type:'choice',key:'f'+r,prompt:`What do you fix for ${r} major?`,sub:`Letters: ${loopTri(r).join(' ')}`,
     choices:shuffle([f.name,...shuffle(FAMS.filter(x=>x!==f).map(x=>x.name)).slice(0,3)]),ans:f.name,root:r,strum:strumOf(t),midi,explain:why};
@@ -995,7 +997,7 @@ function next(){
     if(L.queue.length<3)makeQs(L.gens,6).forEach(q=>L.queue.push({q,retry:false}));
   }
   if(!L.queue.length)return finish();
-  L.state='ask';L.last=null;L.build=[];tipOpen=false;
+  L.state='ask';L.last=null;L.build=[null,null,null];L.bsel=0;tipOpen=false;
   if(L.fmt==='clock')L.clockStart=Date.now();
   render(true);
 }
@@ -1348,13 +1350,15 @@ function lessonView(){
   } else if(q.type!=='build')pad=`<h1 class="prompt below">${q.prompt}</h1>`;
   let build='';
   if(q.type==='build'){
-    const cur=fb?last.v:(L.build||[]),full=cur.length>=3;
-    build=`<div class="slots">${['Root','3rd','5th'].map((j,k)=>{const v=cur[k];const c=fb?(v===q.ans[k]?'on':'bad'):v?'fill':'';
-      return `<span class="${c}"><small>${j}</small>${v||'?'}</span>`;}).join('')}</div>`;
+    const cur=fb?last.v:(L.build||[null,null,null]),full=[0,1,2].every(k=>cur[k]),any=cur.some(Boolean),sel=L.bsel??0;
+    build=`<div class="slots">${['Root','3rd','5th'].map((j,k)=>{const v=cur[k];
+      if(fb)return `<span class="${v===q.ans[k]?'on':'bad'}"><small>${j}</small>${v||'?'}</span>`;
+      return `<button class="${k===sel?'sel':v?'fill':''}" data-act="bslot" data-v="${k}" aria-label="Edit ${j}"><small>${j}</small>${v||'?'}</button>`;}).join('')}</div>`;
+    const selFilled=!fb&&cur[sel];
     const off=fb?'disabled':'';
-    pad=`<div class="pad nat bld">${ANS_NAT.map(p=>`<button class="key" data-act="bl" data-v="${SH[p]}" ${fb||full?'disabled':''}>${SH[p]}</button>`).join('')}</div>
-      <div class="brow">${q.acc?`<button class="key sm" data-act="bacc" data-v="♭" ${fb||!cur.length?'disabled':''} aria-label="Flat the last note">♭</button><button class="key sm" data-act="bacc" data-v="♯" ${fb||!cur.length?'disabled':''} aria-label="Sharp the last note">♯</button>`:''}
-      <button class="key sm" data-act="bundo" ${fb||!cur.length?'disabled':''}>Undo</button>${q.acc?`<button class="key sm go" data-act="bcheck" ${fb||!full?'disabled':''}>Check</button>`:''}</div>`;
+    pad=`<div class="pad nat bld">${ANS_NAT.map(p=>`<button class="key" data-act="bl" data-v="${SH[p]}" ${fb?'disabled':''}>${SH[p]}</button>`).join('')}</div>
+      <div class="brow">${q.acc?`<button class="key sm" data-act="bacc" data-v="♭" ${fb||!selFilled?'disabled':''} aria-label="Flat the selected note">♭</button><button class="key sm" data-act="bacc" data-v="♯" ${fb||!selFilled?'disabled':''} aria-label="Sharp the selected note">♯</button>`:''}
+      <button class="key sm" data-act="bundo" ${fb||!any?'disabled':''}>Clear</button>${q.acc?`<button class="key sm go" data-act="bcheck" ${fb||!full?'disabled':''}>Check</button>`:''}</div>`;
   }
   if(fb&&SPELL_LV.includes(q.lv))build+=spellVis(q);
   const praise=['Nice.','Nailed it.','Clean.','Locked in.','That’s the one.','On the money.'];
@@ -1508,7 +1512,7 @@ function tipsView(){
 /* ---------- render + events ---------- */
 const app=document.getElementById('app'),nav=document.getElementById('nav');
 /* Last-updated stamp: bump UPDATED on every push */
-const UPDATED='2026-12-06T21:20:00-05:00';
+const UPDATED='2026-12-06T22:05:00-05:00';
 const stampHTML=()=>`<div class="stamp">Last updated ${new Date(UPDATED).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Detroit',timeZoneName:'short'})}</div>`;
 function render(toTop){
   const full=['lesson','result','game','gameover'].includes(view);
@@ -1529,11 +1533,15 @@ function act(a,d){
     case 'ans':answer(+d.v);break;
     case 'tap':answer({s:+d.s,f:+d.f});break;
     case 'next':next();break;
-    case 'bl':if(L&&L.state==='ask'){L.build=L.build||[];if(L.build.length<3){L.build.push(d.v);pluck(48+pcOf(d.v));
-      if(!L.queue[0].q.acc&&L.build.length===3)answer(L.build.slice());else render();}}break;
-    case 'bacc':if(L&&L.state==='ask'&&L.build&&L.build.length){const i=L.build.length-1,b=L.build[i][0];L.build[i]=L.build[i]===b+d.v?b:b+d.v;pluck(48+pcOf(L.build[i]));render();}break;
-    case 'bundo':if(L&&L.state==='ask'&&L.build&&L.build.length){L.build.pop();render();}break;
-    case 'bcheck':if(L&&L.state==='ask'&&L.build&&L.build.length===3)answer(L.build.slice());break;
+    case 'bslot':if(L&&L.state==='ask'){L.bsel=+d.v;render();}break;
+    case 'bl':if(L&&L.state==='ask'){const B=L.build=L.build||[null,null,null],i=L.bsel??0;B[i]=d.v;pluck(48+pcOf(d.v));
+      const full=B.every(Boolean);
+      if(!L.queue[0].q.acc&&full){answer(B.slice());break;}
+      // move to the next empty slot; if all filled, stay put so ♯/♭ hits what you just tapped
+      const nx=[1,2,0].map(o=>(i+o)%3).find(k=>!B[k]);if(nx!=null)L.bsel=nx;render();}break;
+    case 'bacc':if(L&&L.state==='ask'&&L.build){const i=L.bsel??0,cur=L.build[i];if(cur){const b=cur[0];L.build[i]=cur===b+d.v?b:b+d.v;pluck(48+pcOf(L.build[i]));render();}}break;
+    case 'bundo':if(L&&L.state==='ask'&&L.build){const i=L.bsel??0;if(L.build[i])L.build[i]=null;else{const j=[2,1,0].find(k=>L.build[k]);if(j!=null){L.build[j]=null;L.bsel=j;}}render();}break;
+    case 'bcheck':if(L&&L.state==='ask'&&L.build&&L.build.every(Boolean))answer(L.build.slice());break;
     case 'close':case 'home':clearInterval(timerId);view='home';L=null;render(true);break;
     case 'again':{const cd=L.chordDaily;L.mode==='level'?startLevel(L.li):startReview(L.fmt);if(cd){L.chordDaily=true;render(true);}break;}
     case 'tip':tipOpen=!tipOpen;render();break;
